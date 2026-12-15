@@ -600,6 +600,29 @@ section[data-tab]{padding-block:40px}
   .day2 ul{padding-left:16px}
   .stay2{grid-template-columns:1fr;gap:6px}
 }
+
+/* ---------- secret santa ---------- */
+.santa-state{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.santa-card{margin-bottom:14px}
+.santa-card form{display:grid;gap:12px}
+.sbadge{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;padding:6px 12px;border-radius:999px;border:1px solid var(--sky-3);background:var(--sky-2)}
+.sbadge.open{color:var(--aurora);border-color:rgba(93,242,176,.4)}
+.sbadge.done{color:var(--rose);border-color:rgba(255,143,163,.45)}
+.gift{display:grid;justify-items:center;text-align:center;gap:6px;padding:10px 0 4px}
+.gift-k{margin:10px 0 0;color:var(--frost);font-size:14px}
+.gift-name{margin:0;font-family:var(--display);font-weight:800;font-size:clamp(30px,8vw,44px);color:var(--aurora);text-shadow:0 0 24px rgba(93,242,176,.35)}
+.gift-wish{margin:0;color:var(--ice);max-width:44ch}
+.giftbox{position:relative;width:84px;height:84px}
+.giftbox .box{position:absolute;left:8px;right:8px;bottom:0;height:52px;background:var(--rose);border-radius:6px}
+.giftbox .lid{position:absolute;left:2px;right:2px;top:14px;height:18px;background:#ff6f88;border-radius:5px;transform-origin:10% 100%;animation:lid 1s .2s cubic-bezier(.3,1.4,.5,1) forwards}
+.giftbox .ribbon{position:absolute;left:50%;top:14px;bottom:0;width:12px;margin-left:-6px;background:var(--amber);border-radius:3px}
+@keyframes lid{to{transform:translateY(-18px) rotate(-24deg)}}
+.gift-name{animation:pop .5s .7s both}
+@keyframes pop{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:none}}
+.mywish{display:flex !important;gap:8px;align-items:end;width:100%;margin-top:14px;text-align:left}
+.mywish .field{flex:1;min-width:0}
+.santa-admin{display:grid;gap:12px}
+@media (prefers-reduced-motion:reduce){.giftbox .lid,.gift-name{animation:none}}
 </style>
 </head>
 <body class="intro-lock">
@@ -732,6 +755,47 @@ section[data-tab]{padding-block:40px}
         <div class="links" id="links"></div>
       </div>
     </div>
+  </div>
+</section>
+
+<section data-tab="santa">
+  <div class="wrap s-wrap">
+    <h2 class="h">Secret Santa</h2>
+    <p class="sub" id="santaInfo"></p>
+    <div class="santa-state" id="santaState"></div>
+
+    <div class="card santa-card" id="santaJoinCard">
+      <h3 class="ph">Join the draw</h3>
+      <form id="santaJoin" autocomplete="off">
+        <label class="field" for="sjName">Your name<input id="sjName" maxlength="40" required></label>
+        <label class="field" for="sjPin">Pick a 4-digit PIN<input id="sjPin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password" type="password" required></label>
+        <label class="field" for="sjWish">Gift hints (optional)<input id="sjWish" maxlength="200" placeholder="Warm socks, coffee, books…"></label>
+        <div class="row"><button class="btn primary" type="submit">Join</button></div>
+        <div class="status" id="sjStatus"></div>
+      </form>
+    </div>
+
+    <div class="card santa-card">
+      <h3 class="ph" id="srTitle">See your match</h3>
+      <form id="santaReveal" autocomplete="off">
+        <label class="field" for="srName">Your name<input id="srName" maxlength="40" required></label>
+        <label class="field" for="srPin">Your PIN<input id="srPin" inputmode="numeric" maxlength="8" type="password" autocomplete="current-password" required></label>
+        <div class="row"><button class="btn primary" type="submit">Open</button></div>
+        <div class="status" id="srStatus"></div>
+      </form>
+      <div class="gift" id="gift" hidden>
+        <div class="giftbox" aria-hidden="true"><span class="lid"></span><span class="box"></span><span class="ribbon"></span></div>
+        <p class="gift-k">You're buying a gift for</p>
+        <p class="gift-name" id="giftName"></p>
+        <p class="gift-wish" id="giftWish"></p>
+        <form id="myWish" class="mywish" autocomplete="off">
+          <label class="field" for="mwText">Your own gift hints<input id="mwText" maxlength="200"></label>
+          <button class="btn" type="submit">Update</button>
+        </form>
+        <div class="row"><button class="btn" type="button" id="giftHide">Hide</button></div>
+      </div>
+    </div>
+    <p class="fine">The draw happens on the server. Nobody, not even the organizer, can see who got whom. You only see your own match with your PIN.</p>
   </div>
 </section>
 
@@ -900,54 +964,58 @@ section[data-tab]{padding-block:40px}
 
   /* ================= CONTENT (editable in admin) ================= */
   var DEF={
-    trip:{title_a:'Chasing the',title_em:'aurora',title_b:'in Alaska',sub:"Christmas to New Year's · Fairbanks, Girdwood & Anchorage",
-      depart:'2026-12-24T18:11',dates:'Dec 24 – Jan 2',places:'Fairbanks → Anchorage',cost:'~$2,100 – $3,200'},
+    trip:{title_a:'Chasing the',title_em:'aurora',title_b:'in Alaska',sub:"Christmas to New Year's · Fairbanks and a road trip to Anchorage",
+      depart:'2026-12-25T02:00',dates:'Dec 25 – Jan 3',places:'Fairbanks ⇄ Anchorage by road',cost:'~$1,900 – $2,600'},
     days:[
-      {date:'Dec 24',icon:'fly',what:'Fly Miami → Fairbanks',sleep:'On the plane',details:['Leave Miami 6:11 pm, via Seattle','Land Fairbanks 2:48 am']},
-      {date:'Dec 25',icon:'drive',what:'Christmas at the cabin',sleep:'Cabin in Ester',details:['Pick up 2 SUVs at the airport','Easy day, stores are closed','Aurora from the yard at night']},
-      {date:'Dec 26',icon:'drive',what:'Museum & North Pole',sleep:'Cabin in Ester',details:['Museum of the North','Santa Claus House, North Pole','Big group dinner']},
-      {date:'Dec 27',icon:'drive',what:'Move to Dec 27–28 stay',sleep:'Up for a vote',details:['Igloos, aurora cabin or same cabin']},
-      {date:'Dec 28',icon:'explore',what:'Chena Hot Springs',sleep:'Same as Dec 27',details:['Hot springs, ice museum, dinner','Back by 8 pm, early night']},
-      {date:'Dec 29',icon:'fly',what:'Fly to Anchorage, drive to Girdwood',sleep:'Girdwood',details:['Return cars by 6 am','Flight 7:03 → 8:20 am','Scenic drive along Turnagain Arm']},
-      {date:'Dec 30',icon:'explore',what:'Alyeska: tram, ski, spa',sleep:'Girdwood',details:[]},
-      {date:'Dec 31',icon:'drive',what:"New Year's Eve in Anchorage",sleep:'Downtown Anchorage',details:['Drive 45 min to Anchorage','Fireworks at 8 pm, walk there']},
-      {date:'Jan 1',icon:'explore',what:'Coastal Trail & moose spotting',sleep:'Downtown Anchorage',details:[]},
-      {date:'Jan 2',icon:'fly',what:'Fly home to Tampa',sleep:'On the plane',details:['Airport by 1:15 pm','Leave 3:15 pm, land Tampa 5:40 am Jan 3']}],
+      {date:'Dec 25',icon:'fly',what:'Land in Fairbanks, Christmas',sleep:'Fairbanks',details:['Land 2 am, pick up the cars','Sleep in, easy Christmas','Aurora at night']},
+      {date:'Dec 26',icon:'explore',what:'Museum & North Pole',sleep:'Fairbanks',details:['Museum of the North','Santa Claus House, North Pole','Groceries for the road']},
+      {date:'Dec 27',icon:'drive',what:'Road trip: Fairbanks → Healy',sleep:'Healy',details:['About 2.5 h, leave by 10 am','Near the Denali park entrance','Dark skies for aurora']},
+      {date:'Dec 28',icon:'drive',what:'Healy → Talkeetna',sleep:'Talkeetna',details:['About 3.5 h','Denali views if the sky is clear','Small-town evening']},
+      {date:'Dec 29',icon:'drive',what:'Talkeetna → Anchorage',sleep:'Anchorage',details:['About 2.5 h','Turnagain Arm and Beluga Point','Wildlife Center (optional)']},
+      {date:'Dec 30',icon:'drive',what:'Anchorage → Talkeetna',sleep:'Talkeetna',details:['Slow morning in Anchorage','About 2.5 h north']},
+      {date:'Dec 31',icon:'drive',what:"Back to Fairbanks, New Year's Eve",sleep:'Fairbanks',details:['About 5 h, leave by 9:30 am','Fireworks at UAF, 8 pm']},
+      {date:'Jan 1',icon:'explore',what:'Chena Hot Springs',sleep:'Fairbanks',details:['About 1.5 h each way','Hot springs and Ice Museum']},
+      {date:'Jan 2',icon:'night',what:'Free day, last aurora night',sleep:'Airport',details:['Pack and rest','Airport by 11:30 pm']},
+      {date:'Jan 3',icon:'fly',what:'Fly home',sleep:'',details:['1 am departure from Fairbanks']}],
     stays:[
-      {dates:'Dec 24 – 27',nights:'3 nights',name:"Grandma & Grandpa's Cabin",where:'Ester, near Fairbanks',status:'Not booked',link:'https://www.airbnb.com/rooms/1658265901523497451'},
-      {dates:'Dec 27 – 29',nights:'2 nights',name:'Igloos, aurora cabin or same cabin',where:'Fairbanks area',status:'Vote',link:''},
-      {dates:'Dec 29 – 31',nights:'2 nights',name:'Chalet or Hotel Alyeska',where:'Girdwood',status:'Vote',link:'https://www.airbnb.com/s/Girdwood--AK/homes?checkin=2026-12-29&checkout=2026-12-31&adults=8'},
-      {dates:'Dec 31 – Jan 2',nights:'2 nights',name:'House downtown',where:'Anchorage',status:'Not booked',link:'https://www.airbnb.com/s/Downtown-Anchorage--AK/homes?checkin=2026-12-31&checkout=2027-01-02&adults=8'}],
+      {dates:'Dec 24 – 27',nights:'3 nights',name:"Grandma & Grandpa's Cabin",where:'Fairbanks (we arrive 2 am Dec 25)',status:'Not booked',link:'https://www.airbnb.com/rooms/1658265901523497451'},
+      {dates:'Dec 27 – 28',nights:'1 night',name:'Healy',where:'Near Denali, 2.5 h south',status:'Not booked',link:'https://www.airbnb.com/s/Healy--AK/homes?checkin=2026-12-27&checkout=2026-12-28&adults=8'},
+      {dates:'Dec 28 – 29',nights:'1 night',name:'Talkeetna',where:'Small town, 3.5 h from Healy',status:'Not booked',link:'https://www.airbnb.com/s/Talkeetna--AK/homes?checkin=2026-12-28&checkout=2026-12-29&adults=8'},
+      {dates:'Dec 29 – 30',nights:'1 night',name:'Anchorage',where:'The city, 2.5 h from Talkeetna',status:'Not booked',link:'https://www.airbnb.com/s/Anchorage--AK/homes?checkin=2026-12-29&checkout=2026-12-30&adults=8'},
+      {dates:'Dec 30 – 31',nights:'1 night',name:'Talkeetna',where:'On the way back north',status:'Not booked',link:'https://www.airbnb.com/s/Talkeetna--AK/homes?checkin=2026-12-30&checkout=2026-12-31&adults=8'},
+      {dates:'Dec 31 – Jan 2',nights:'2 nights',name:'Fairbanks',where:'Ask for late checkout, flight is 1 am Jan 3',status:'Not booked',link:'https://www.airbnb.com/s/Fairbanks--AK/homes?checkin=2026-12-31&checkout=2027-01-02&adults=8'}],
     fun:[
-      {when:'Every clear night',price:'Free',title:'Northern lights',line:'Right above Fairbanks'},
+      {when:'Every clear night',price:'Free',title:'Northern lights',line:'Best around Fairbanks'},
       {when:'Dec 25',price:'Free',title:'Log cabin Christmas',line:'Cook together, snowshoe'},
-      {when:'Dec 25 or 26',price:'Gas',title:'Aurora drive',line:'Ester Dome to Cleary Summit'},
       {when:'Dec 26',price:'Free',title:'North Pole',line:'Santa Claus House'},
-      {when:'Dec 27',price:'Vote',title:'Igloo night',line:'Glass roof over the bed'},
-      {when:'Dec 28',price:'$',title:'Hot springs at −30°F',line:'Outdoor soak, frozen hair'},
-      {when:'Dec 28',price:'$',title:'Ice museum',line:'Drinks in ice glasses'},
-      {when:'Dec 28',price:'$$$',title:'Dog sledding',line:'Optional, book ahead'},
+      {when:'Dec 27–28',price:'Free',title:'Denali views',line:"North America's tallest peak"},
+      {when:'Dec 28 & 30',price:'Free',title:'Talkeetna',line:'Tiny, cozy Alaska town'},
       {when:'Dec 29',price:'Free',title:'Turnagain Arm',line:'Scenic coastal drive'},
       {when:'Dec 29',price:'$',title:'Wildlife center',line:'Moose, bears, musk ox'},
-      {when:'Dec 30',price:'$$',title:'Alyeska tram & ski',line:'Mountain views'},
-      {when:'Dec 31',price:'Free',title:'NYE fireworks',line:'8 pm downtown'}],
+      {when:'Dec 31',price:'Free',title:'NYE fireworks',line:'8 pm at UAF, Fairbanks'},
+      {when:'Jan 1',price:'$',title:'Hot springs at −30°F',line:'Outdoor soak, frozen hair'},
+      {when:'Jan 1',price:'$',title:'Ice museum',line:'Drinks in ice glasses'},
+      {when:'Optional',price:'$$$',title:'Dog sledding',line:'Book ahead'}],
     budget:{people:8,items:[
-      {name:'Flights',type:'pp',low:900,high:1300,optional:false},
-      {name:'Places to stay',type:'sh',low:3900,high:5900,optional:false},
-      {name:'Cars & gas',type:'sh',low:1460,high:2280,optional:false},
-      {name:'Food',type:'pp',low:360,high:540,optional:false},
-      {name:'Activities & extras',type:'pp',low:180,high:320,optional:false},
+      {name:'Flights',type:'pp',low:700,high:850,optional:false},
+      {name:'Places to stay',type:'sh',low:3650,high:4900,optional:false},
+      {name:'Cars & gas',type:'sh',low:1800,high:2600,optional:false},
+      {name:'Food',type:'pp',low:350,high:500,optional:false},
+      {name:'Activities & extras',type:'pp',low:150,high:280,optional:false},
       {name:'Dog sledding',type:'pp',low:0,high:150,optional:true}]}
   };
+  DEF.santa={budget:'$30',when:'Christmas morning at the cabin'};
   var C=clone(DEF);
   function arr(x){return Array.isArray(x)?x:[]}
   function applyContent(remote){C=clone(DEF);Object.keys(remote||{}).forEach(function(k){if(k in DEF)C[k]=remote[k]})}
 
   /* ================= TABS ================= */
-  var TABS=[['home','Home'],['plan','Plan'],['stay','Stay'],['fun','Fun'],['cost','Cost'],['vote','Vote'],['ideas','Ideas']];
+  var TABS=[['home','Home'],['plan','Plan'],['stay','Stay'],['fun','Fun'],['cost','Cost'],['vote','Vote'],['ideas','Ideas'],['santa','Santa']];
   var ids=TABS.map(function(t){return t[0]}),ALL=ids.concat(['admin']),tabs=$('#tabs');
+  var PAGEKEY_OK={home:1,plan:1,stay:1,fun:1,cost:1,vote:1,ideas:1};
   TABS.forEach(function(t){var a=document.createElement('a');a.className='tab';a.href='#'+t[0];a.textContent=t[1];a.dataset.go=t[0];tabs.appendChild(a)});
   TABS.forEach(function(t){
+    if(!PAGEKEY_OK[t[0]])return;
     var secs=$$('section[data-tab="'+t[0]+'"]');if(!secs.length)return;
     var c=document.createElement('div');c.className='pagecomments';c.dataset.page=t[0];
     c.innerHTML='<details class="thread"><summary><span aria-hidden="true">💬</span> <span data-l>Comments</span> <b data-n></b></summary>'+
@@ -964,6 +1032,7 @@ section[data-tab]{padding-block:40px}
     if(scroll)window.scrollTo(0,0);
     var t=TABS[ids.indexOf(cur)];document.title=(cur==='home'?'':(t?t[1]:'Admin')+' · ')+'Alaska Aurora Trip';
     if(cur==='admin'&&typeof adminOpen==='function')adminOpen();
+    if(cur==='santa'&&typeof santaLoad==='function')santaLoad();
   }
   window.addEventListener('hashchange',function(){show(true)});
 
@@ -1106,6 +1175,8 @@ section[data-tab]{padding-block:40px}
     fun:{label:'Fun',list:[['when','When','text'],['price','Price tag','text'],['title','Title','text'],['line','One line','text']],title:'title'},
     budget:{label:'Cost',f:[['people','Default people','num'],['items','Items','list',[['name','Item','text'],['type','Cost type','sel',[['pp','Per person'],['sh','Group total (split)']]],['low','Low $','num'],['high','High $','num'],['optional','Optional','bool']]]]},
     decisions:{label:'Votes',special:true,list:[['title','Question','text'],['id','Id (blank for new)','text'],['options','Options','list',[['label','Option','text'],['detail','Short note','text'],['id','Id (blank for new)','text']]]],title:'title'},
+    santa_admin:{label:'Secret Santa: people & draw',special:true},
+    santa:{label:'Secret Santa: budget & date',f:[['budget','Gift budget','text'],['when','Gift exchange','text']]},
     moderate:{label:'Hide comments, links, ideas, people',special:true},
     password:{label:'Change password',special:true}
   };
@@ -1166,8 +1237,9 @@ section[data-tab]{padding-block:40px}
 
   function buildAdminForm(){
     var sec=SECTIONS[adminPick],form=$('#adminForm');pick.value=adminPick;form.innerHTML='';getter=null;$('#adminStatus').textContent='';
-    $('#adminSave').hidden=adminPick==='moderate';$('#adminReset').hidden=!!sec.special;$('#adminSave').textContent=adminPick==='password'?'Change password':'Save';
+    $('#adminSave').hidden=adminPick==='moderate'||adminPick==='santa_admin';$('#adminReset').hidden=!!sec.special;$('#adminSave').textContent=adminPick==='password'?'Change password':'Save';
     if(adminPick==='moderate'){form.innerHTML=modHTML();return}
+    if(adminPick==='santa_admin'){$('#adminSave').hidden=true;santaAdminBuild(form);return}
     if(adminPick==='password'){form.innerHTML='<label class="field" for="newPass">New password (8+ characters)<input id="newPass" type="password" autocomplete="new-password" minlength="8"></label>';getter=function(){return $('#newPass').value};return}
     if(adminPick==='decisions'){var data=B.decisions.map(function(d){return {id:d.id,title:d.title,options:d.options.map(function(o){return {id:o.id,label:o.label,detail:o.detail||''}})}});
       var lf=listField('Votes',sec.list,data,'title',true);form.appendChild(lf.el);getter=lf.get;return}
@@ -1198,6 +1270,82 @@ section[data-tab]{padding-block:40px}
   $('#adminReset').addEventListener('click',function(){var form=$('#adminForm'),sec=SECTIONS[adminPick];form.innerHTML='';
     if(sec.list){var l=listField(sec.label,sec.list,clone(DEF[adminPick]),sec.title,true);form.appendChild(l.el);getter=l.get}else{var o=objField(sec.f,clone(DEF[adminPick]),'af-obj');form.appendChild(o.el);getter=o.get}
     dirty();$('#adminStatus').textContent='Original loaded. Press Save to apply.'});
+
+  /* ================= SECRET SANTA ================= */
+  var S={drawn:false,people:[]};
+  function santaErr(e){var m=(e&&e.message)||'';
+    if(/taken/.test(m))return 'That name is already in. Pick another, or use "See your match".';
+    if(/bad_pin/.test(m))return 'PIN must be 4 to 8 digits.';
+    if(/wrong/.test(m))return 'Name or PIN is wrong.';
+    if(/locked/.test(m))return 'Too many tries. Ask the organizer to unlock you.';
+    if(/closed/.test(m))return 'The draw already happened, so joining is closed.';
+    if(/too_few/.test(m))return 'Need at least 3 people.';
+    if(/already_drawn/.test(m))return 'Already drawn.';
+    if(/not_admin/.test(m))return 'Wrong admin password.';
+    return friendly(e)}
+  async function santaLoad(){
+    try{S=await acall('santa_status',{})}catch(e){return}
+    var sc=C.santa||{};
+    $('#santaInfo').textContent=[sc.budget?'Budget '+sc.budget:'',sc.when||''].filter(Boolean).join(' · ');
+    $('#santaState').innerHTML='<span class="sbadge '+(S.drawn?'done':'open')+'">'+(S.drawn?'🎁 Names drawn':'⏳ Joining open')+'</span>'+
+      S.people.map(function(n){return '<span class="chip">'+avatar(n,n)+esc(n)+'</span>'}).join('');
+    $('#santaJoinCard').hidden=!!S.drawn;
+    $('#srTitle').textContent=S.drawn?'See your match':'Your entry';
+    if(!$('#srName').value)$('#srName').value=get('ak-santa-name')||get('ak-name')||'';
+    if(!$('#sjName').value)$('#sjName').value=get('ak-name')||'';
+  }
+  $('#santaJoin').addEventListener('submit',async function(e){e.preventDefault();
+    var n=$('#sjName').value.trim(),p=$('#sjPin').value.trim();
+    if(!/^[0-9]{4,8}$/.test(p)){stat('sjStatus','PIN must be 4 to 8 digits.',true);return}
+    try{await acall('santa_join',{p_name:n,p_pin:p,p_wish:$('#sjWish').value.trim()});set('ak-santa-name',n);
+      stat('sjStatus',"You're in! Remember your PIN.");$('#sjPin').value='';$('#sjWish').value='';$('#srName').value=n;santaLoad()}
+    catch(err){stat('sjStatus',santaErr(err),true)}});
+  var lastReveal=null;
+  $('#santaReveal').addEventListener('submit',async function(e){e.preventDefault();
+    var n=$('#srName').value.trim(),p=$('#srPin').value.trim();stat('srStatus','Checking…');
+    try{var r=await acall('santa_reveal',{p_name:n,p_pin:p});if(r&&r.error)throw {message:r.error};set('ak-santa-name',n);lastReveal={n:n,p:p};stat('srStatus','');
+      $('#mwText').value=r.my_wish||'';
+      if(!r.drawn){$('#gift').hidden=false;$('.giftbox').hidden=true;$('.gift-k').textContent="You're in. Names haven't been drawn yet.";$('#giftName').textContent='';$('#giftWish').textContent='Check back after the draw.'}
+      else{$('#gift').hidden=false;$('.giftbox').hidden=false;$('.gift-k').textContent="You're buying a gift for";$('#giftName').textContent=r.giftee;$('#giftWish').textContent=r.wish?'Hints: '+r.wish:'No gift hints yet.';
+        var g=$('#gift');g.hidden=true;void g.offsetWidth;g.hidden=false}
+      $('#srPin').value='';$('#santaReveal').hidden=true}
+    catch(err){stat('srStatus',santaErr(err),true)}});
+  $('#giftHide').addEventListener('click',function(){$('#gift').hidden=true;$('#santaReveal').hidden=false;lastReveal=null});
+  $('#myWish').addEventListener('submit',async function(e){e.preventDefault();if(!lastReveal)return;
+    try{var r=await acall('santa_save_wish',{p_name:lastReveal.n,p_pin:lastReveal.p,p_wish:$('#mwText').value.trim()});if(r&&r.error)throw {message:r.error};toast('Hints saved')}catch(err){toast(santaErr(err))}});
+
+  function santaAdminBuild(form){
+    form.innerHTML='<div class="santa-admin"><p class="sub" id="saInfo">Loading…</p><div class="modlist" id="saList"></div>'+
+      '<div class="row"><button class="btn primary" type="button" id="saDraw">Draw names</button><button class="btn" type="button" id="saReset">Undo draw</button></div>'+
+      '<p class="fine">You can\'t see the matches here either. "Undo draw" lets people join again, then draw again.</p></div>';
+    async function refresh(){try{S=await acall('santa_status',{})}catch(e){}
+      $('#saInfo').textContent=S.people.length+' people · '+(S.drawn?'names drawn':'not drawn yet');
+      $('#saDraw').hidden=!!S.drawn;$('#saReset').hidden=!S.drawn;
+      $('#saList').innerHTML=S.people.map(function(n){return '<div class="moditem"><div>'+esc(n)+'</div><span class="row">'+
+        '<button class="btn" type="button" data-sa="unlock" data-n="'+esc(n)+'">Unlock</button>'+
+        '<button class="btn" type="button" data-sa="pin" data-n="'+esc(n)+'">New PIN</button>'+
+        (S.drawn?'':'<button class="btn" type="button" data-sa="remove" data-n="'+esc(n)+'">Remove</button>')+'</span></div>'}).join('')||'<p class="empty">Nobody has joined yet.</p>'}
+    var armed=null;
+    form.addEventListener('click',async function(e){
+      var b=e.target.closest('button');if(!b)return;
+      var act=b.id==='saDraw'?'draw':b.id==='saReset'?'reset':b.dataset.sa;if(!act)return;
+      var n=b.dataset.n||'';
+      if(act==='pin'){var row=b.closest('.moditem');if(row.querySelector('input'))return;
+        var f=document.createElement('span');f.className='row';f.innerHTML='<label class="field" for="np-x">New PIN<input id="np-x" inputmode="numeric" maxlength="8"></label><button class="btn primary" type="button" data-sa="pinsave" data-n="'+esc(n)+'">Set</button>';row.appendChild(f);return}
+      if((act==='draw'||act==='reset'||act==='remove')&&armed!==b){armed=b;var t=b.textContent;b.textContent='Tap again to confirm';setTimeout(function(){if(armed===b){armed=null;b.textContent=t}},4000);return}
+      armed=null;b.disabled=true;
+      try{
+        if(act==='draw')await acall('santa_admin_draw',{p_pass:adminPass});
+        else if(act==='reset')await acall('santa_admin_reset',{p_pass:adminPass});
+        else if(act==='remove')await acall('santa_admin_remove',{p_pass:adminPass,p_name:n});
+        else if(act==='unlock')await acall('santa_admin_unlock',{p_pass:adminPass,p_name:n,p_new_pin:null});
+        else if(act==='pinsave'){var v=b.closest('.moditem').querySelector('input').value.trim();if(!/^[0-9]{4,8}$/.test(v)){toast('PIN must be 4 to 8 digits.');b.disabled=false;return}
+          await acall('santa_admin_unlock',{p_pass:adminPass,p_name:n,p_new_pin:v})}
+        toast({draw:'Names drawn!',reset:'Draw undone',remove:'Removed',unlock:'Unlocked',pinsave:'PIN changed'}[act]);await refresh()}
+      catch(err){toast(santaErr(err));b.disabled=false}});
+    refresh();
+  }
+  if(current()==='santa')santaLoad();
   if(current()==='admin')adminOpen();
 
   load();
