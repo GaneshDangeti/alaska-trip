@@ -766,37 +766,44 @@ section[data-tab]{padding-block:40px}
     <p class="sub" id="santaInfo"></p>
     <div class="santa-state" id="santaState"></div>
 
-    <div class="card santa-card" id="santaJoinCard">
-      <h3 class="ph">First time? Set your PIN</h3>
-      <form id="santaJoin" autocomplete="off">
-        <label class="field" for="sjName">Your name<select id="sjName" required></select></label>
-        <label class="field" for="sjPin">Pick a 4-digit PIN<input id="sjPin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password" type="password" required></label>
-        <label class="field" for="sjWish">Gift hints (optional)<input id="sjWish" maxlength="200" placeholder="Warm socks, coffee, books…"></label>
-        <div class="row"><button class="btn primary" type="submit">Save my PIN</button></div>
-        <div class="status" id="sjStatus"></div>
+    <div class="card santa-card" id="santaFlow">
+      <form id="stEmail" autocomplete="on">
+        <h3 class="ph">Open your Secret Santa</h3>
+        <label class="field" for="seEmail">Your email<input id="seEmail" type="email" inputmode="email" autocomplete="email" required></label>
+        <div class="row"><button class="btn primary" type="submit">Email me a code</button></div>
       </form>
-    </div>
-
-    <div class="card santa-card">
-      <h3 class="ph" id="srTitle">See your match</h3>
-      <form id="santaReveal" autocomplete="off">
-        <label class="field" for="srName">Your name<input id="srName" maxlength="40" required></label>
-        <label class="field" for="srPin">Your PIN<input id="srPin" inputmode="numeric" maxlength="8" type="password" autocomplete="current-password" required></label>
+      <form id="stCode" autocomplete="off" hidden>
+        <h3 class="ph">Check your email</h3>
+        <p class="sub" id="seSent"></p>
+        <label class="field" for="seCode">Code<input id="seCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required></label>
+        <div class="row"><button class="btn primary" type="submit">Continue</button><button class="btn" type="button" data-sback>Use another email</button></div>
+      </form>
+      <form id="stSetup" autocomplete="off" hidden>
+        <h3 class="ph">First time: set up</h3>
+        <label class="field" for="ssName">Your name<select id="ssName" required></select></label>
+        <label class="field" for="ssPin">Pick a 4-digit PIN<input id="ssPin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" type="password" autocomplete="new-password" required></label>
+        <label class="field" for="ssWish">Gift hints (optional)<input id="ssWish" maxlength="200" placeholder="Warm socks, coffee, books…"></label>
+        <div class="row"><button class="btn primary" type="submit">Save</button></div>
+      </form>
+      <form id="stPin" autocomplete="off" hidden>
+        <h3 class="ph" id="spHello">Enter your PIN</h3>
+        <label class="field" for="spPin">Your PIN<input id="spPin" inputmode="numeric" maxlength="8" type="password" autocomplete="current-password" required></label>
         <div class="row"><button class="btn primary" type="submit">Open</button></div>
-        <div class="status" id="srStatus"></div>
       </form>
+      <div class="status" id="stStatus"></div>
       <div class="gift" id="gift" hidden>
         <div class="giftbox" aria-hidden="true"><span class="lid"></span><span class="box"></span><span class="ribbon"></span></div>
-        <p class="gift-k">You're buying a gift for</p>
+        <p class="gift-k"></p>
         <p class="gift-name" id="giftName"></p>
         <p class="gift-wish" id="giftWish"></p>
         <form id="myWish" class="mywish" autocomplete="off">
           <label class="field" for="mwText">Your own gift hints<input id="mwText" maxlength="200"></label>
           <button class="btn" type="submit">Update</button>
         </form>
-        <div class="row"><button class="btn" type="button" id="giftHide">Hide</button></div>
+        <div class="row"><button class="btn" type="button" id="giftHide">Done</button></div>
       </div>
     </div>
+    <p class="fine">To see your match you need a code from your email and your PIN, every time.</p>
     <p class="fine" id="santaRules"></p>
     <p class="fine">The draw happens on the server. Nobody, not even the organizer, can see who got whom. You only see your own match with your PIN.</p>
   </div>
@@ -1295,35 +1302,52 @@ section[data-tab]{padding-block:40px}
     var sc=C.santa||{},un=S.unclaimed||[];
     $('#santaInfo').textContent=[sc.budget?'Budget '+sc.budget:'',sc.when||''].filter(Boolean).join(' · ');
     $('#santaState').innerHTML='<span class="sbadge '+(S.drawn?'done':'open')+'">'+(S.drawn?'🎁 Names drawn':'⏳ Not drawn yet')+'</span>'+
-      S.people.map(function(n){var no=un.indexOf(n)>=0;return '<span class="chip'+(no?' nopin':'')+'">'+avatar(n,n)+esc(n)+(no?' <i>no PIN yet</i>':'')+'</span>'}).join('');
-    $('#santaJoinCard').hidden=!un.length;
-    var cur=$('#sjName').value;
-    $('#sjName').innerHTML='<option value="">Choose your name</option>'+un.map(function(n){return '<option'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'}).join('');
-    $('#srTitle').textContent=S.drawn?'See your match':'Check your entry';
+      S.people.map(function(n){var no=un.indexOf(n)>=0;return '<span class="chip'+(no?' nopin':'')+'">'+avatar(n,n)+esc(n)+(no?' <i>not set up</i>':'')+'</span>'}).join('');
     var rl=(S.rules||[]).map(function(r){return r.a+' & '+r.b}).join(', ');
     $('#santaRules').textContent=rl?"Can't pick each other: "+rl+'.':'';
-    if(!$('#srName').value)$('#srName').value=get('ak-santa-name')||get('ak-name')||'';
   }
-  $('#santaJoin').addEventListener('submit',async function(e){e.preventDefault();
-    var n=$('#sjName').value,p=$('#sjPin').value.trim();
-    if(!n){stat('sjStatus','Choose your name.',true);return}
-    if(!/^[0-9]{4,8}$/.test(p)){stat('sjStatus','PIN must be 4 to 8 digits.',true);return}
-    try{var r=await acall('santa_claim',{p_name:n,p_pin:p,p_wish:$('#sjWish').value.trim()});if(r&&r.error)throw {message:r.error};
-      set('ak-santa-name',n);stat('sjStatus','Saved! Remember your PIN.');$('#sjPin').value='';$('#sjWish').value='';$('#srName').value=n;santaLoad()}
-    catch(err){stat('sjStatus',santaErr(err),true)}});
-  var lastReveal=null;
-  $('#santaReveal').addEventListener('submit',async function(e){e.preventDefault();
-    var n=$('#srName').value.trim(),p=$('#srPin').value.trim();stat('srStatus','Checking…');
-    try{var r=await acall('santa_reveal',{p_name:n,p_pin:p});if(r&&r.error)throw {message:r.error};set('ak-santa-name',n);lastReveal={n:n,p:p};stat('srStatus','');
-      $('#mwText').value=r.my_wish||'';
-      if(!r.drawn){$('#gift').hidden=false;$('.giftbox').hidden=true;$('.gift-k').textContent="You're in. Names haven't been drawn yet.";$('#giftName').textContent='';$('#giftWish').textContent='Check back after the draw.'}
-      else{$('#gift').hidden=false;$('.giftbox').hidden=false;$('.gift-k').textContent="You're buying a gift for";$('#giftName').textContent=r.giftee;$('#giftWish').textContent=r.wish?'Hints: '+r.wish:'No gift hints yet.';
-        var g=$('#gift');g.hidden=true;void g.offsetWidth;g.hidden=false}
-      $('#srPin').value='';$('#santaReveal').hidden=true}
-    catch(err){stat('srStatus',santaErr(err),true)}});
-  $('#giftHide').addEventListener('click',function(){$('#gift').hidden=true;$('#santaReveal').hidden=false;lastReveal=null});
-  $('#myWish').addEventListener('submit',async function(e){e.preventDefault();if(!lastReveal)return;
-    try{var r=await acall('santa_save_wish',{p_name:lastReveal.n,p_pin:lastReveal.p,p_wish:$('#mwText').value.trim()});if(r&&r.error)throw {message:r.error};toast('Hints saved')}catch(err){toast(santaErr(err))}});
+  // ---- two-step: email code, then PIN ----
+  var stEmail='',stPin='';
+  function stShow(step){['stEmail','stCode','stSetup','stPin'].forEach(function(id){$('#'+id).hidden=id!==step});$('#gift').hidden=true;if(step)stat('stStatus','')}
+  function stErr(e){var m=(e&&(e.message||e.code))||'';
+    if(/rate|429|security purposes/i.test(m))return 'Too many emails. Wait a minute and try again.';
+    if(/expired|invalid|otp/i.test(m))return 'That code is wrong or expired. Try again.';
+    if(/email_used/.test(m))return 'This email is already set up for another name.';
+    if(/not_registered/.test(m))return 'This email is not set up yet.';
+    if(/no_session/.test(m))return 'Your code expired. Start again.';
+    return santaErr(e)}
+  $('#stEmail').addEventListener('submit',async function(e){e.preventDefault();
+    stEmail=$('#seEmail').value.trim().toLowerCase();stat('stStatus','Sending…');
+    var r=await sb.auth.signInWithOtp({email:stEmail,options:{shouldCreateUser:true}});
+    if(r.error){stat('stStatus',stErr(r.error),true);return}
+    set('ak-santa-email',stEmail);stShow('stCode');$('#seSent').textContent='We sent a code to '+stEmail+'.';setTimeout(function(){$('#seCode').focus()},50)});
+  $$('[data-sback]').forEach(function(b){b.addEventListener('click',function(){stShow('stEmail')})});
+  $('#stCode').addEventListener('submit',async function(e){e.preventDefault();stat('stStatus','Checking…');
+    var r=await sb.auth.verifyOtp({email:stEmail,token:$('#seCode').value.trim(),type:'email'});
+    if(r.error){stat('stStatus',stErr(r.error),true);return}
+    $('#seCode').value='';
+    try{var me=await acall('santa_me',{})}catch(err){stat('stStatus',stErr(err),true);return}
+    if(me&&me.name){$('#spHello').textContent='Hi '+me.name+', enter your PIN';stShow('stPin');setTimeout(function(){$('#spPin').focus()},50)}
+    else{await santaLoad();var un=S.unclaimed||[];
+      if(!un.length){stat('stStatus','Everyone is already set up. If you are missing, ask the organizer.',true);await sb.auth.signOut();stShow('stEmail');return}
+      $('#ssName').innerHTML='<option value="">Choose your name</option>'+un.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');stShow('stSetup')}});
+  $('#stSetup').addEventListener('submit',async function(e){e.preventDefault();
+    var n=$('#ssName').value,p=$('#ssPin').value.trim();
+    if(!n){stat('stStatus','Choose your name.',true);return}
+    if(!/^[0-9]{4,8}$/.test(p)){stat('stStatus','PIN must be 4 to 8 digits.',true);return}
+    try{var r=await acall('santa_register',{p_name:n,p_pin:p,p_wish:$('#ssWish').value.trim()});if(r&&r.error)throw {message:r.error};
+      $('#ssPin').value='';stPin=p;santaLoad();await stOpen()}catch(err){stat('stStatus',stErr(err),true)}});
+  $('#stPin').addEventListener('submit',async function(e){e.preventDefault();stPin=$('#spPin').value.trim();$('#spPin').value='';stat('stStatus','Checking…');await stOpen()});
+  async function stOpen(){
+    try{var r=await acall('santa_open',{p_pin:stPin});if(r&&r.error)throw {message:r.error}}catch(err){stat('stStatus',stErr(err),true);if(/locked|no_session/.test((err&&err.message)||'')){await sb.auth.signOut();stShow('stEmail')}return}
+    stShow(null);stat('stStatus','');$('#mwText').value=r.my_wish||'';
+    if(!r.drawn){$('.giftbox').hidden=true;$('.gift-k').textContent="You're set up, "+r.me+". Names haven't been drawn yet.";$('#giftName').textContent='';$('#giftWish').textContent='Come back after the draw.'}
+    else{$('.giftbox').hidden=false;$('.gift-k').textContent="You're buying a gift for";$('#giftName').textContent=r.giftee;$('#giftWish').textContent=r.wish?'Hints: '+r.wish:'No gift hints yet.'}
+    var g=$('#gift');g.hidden=true;void g.offsetWidth;g.hidden=false}
+  $('#giftHide').addEventListener('click',async function(){stPin='';await sb.auth.signOut();$('#gift').hidden=true;stShow('stEmail')});
+  $('#myWish').addEventListener('submit',async function(e){e.preventDefault();if(!stPin)return;
+    try{var r=await acall('santa_wish3',{p_pin:stPin,p_wish:$('#mwText').value.trim()});if(r&&r.error)throw {message:r.error};toast('Hints saved')}catch(err){toast(stErr(err))}});
+  $('#seEmail').value=get('ak-santa-email')||'';
 
   function santaAdminBuild(form){
     form.innerHTML='<div class="santa-admin"><p class="sub" id="saInfo">Loading…</p><div class="modlist" id="saList"></div>'+
@@ -1334,9 +1358,9 @@ section[data-tab]{padding-block:40px}
       '<p class="fine">You can\'t see the matches here either. "Reset PIN" lets that person set a new PIN themselves.</p></div>';
     async function refresh(){try{S=await acall('santa_status',{})}catch(e){}
       var un=S.unclaimed||[];
-      $('#saInfo').textContent=S.people.length+' people · '+(S.people.length-un.length)+' have a PIN · '+(S.drawn?'names drawn':'not drawn yet');
+      $('#saInfo').textContent=S.people.length+' people · '+(S.people.length-un.length)+' set up · '+(S.drawn?'names drawn':'not drawn yet');
       $('#saDraw').hidden=!!S.drawn;$('#saReset').hidden=!S.drawn;$('#saAddRow').hidden=!!S.drawn;$('#saRuleRow').hidden=!!S.drawn;
-      $('#saList').innerHTML=S.people.map(function(n){return '<div class="moditem"><div>'+esc(n)+'<small>'+(un.indexOf(n)>=0?'No PIN yet':'PIN set')+'</small></div><span class="row">'+
+      $('#saList').innerHTML=S.people.map(function(n){return '<div class="moditem"><div>'+esc(n)+'<small>'+(un.indexOf(n)>=0?'Not set up':'Set up')+'</small></div><span class="row">'+
         '<button class="btn" type="button" data-sa="unlock" data-n="'+esc(n)+'">Unlock</button>'+
         '<button class="btn" type="button" data-sa="pin" data-n="'+esc(n)+'">Reset PIN</button>'+
         (S.drawn?'':'<button class="btn" type="button" data-sa="remove" data-n="'+esc(n)+'">Remove</button>')+'</span></div>'}).join('')||'<p class="empty">Nobody yet.</p>';
