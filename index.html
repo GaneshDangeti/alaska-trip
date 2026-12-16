@@ -622,6 +622,8 @@ section[data-tab]{padding-block:40px}
 .mywish{display:flex !important;gap:8px;align-items:end;width:100%;margin-top:14px;text-align:left}
 .mywish .field{flex:1;min-width:0}
 .santa-admin{display:grid;gap:12px}
+.chip.nopin{opacity:.6;border-style:dashed}
+.chip.nopin i{color:var(--amber)}
 @media (prefers-reduced-motion:reduce){.giftbox .lid,.gift-name{animation:none}}
 </style>
 </head>
@@ -765,12 +767,12 @@ section[data-tab]{padding-block:40px}
     <div class="santa-state" id="santaState"></div>
 
     <div class="card santa-card" id="santaJoinCard">
-      <h3 class="ph">Join the draw</h3>
+      <h3 class="ph">First time? Set your PIN</h3>
       <form id="santaJoin" autocomplete="off">
-        <label class="field" for="sjName">Your name<input id="sjName" maxlength="40" required></label>
+        <label class="field" for="sjName">Your name<select id="sjName" required></select></label>
         <label class="field" for="sjPin">Pick a 4-digit PIN<input id="sjPin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" autocomplete="new-password" type="password" required></label>
         <label class="field" for="sjWish">Gift hints (optional)<input id="sjWish" maxlength="200" placeholder="Warm socks, coffee, books…"></label>
-        <div class="row"><button class="btn primary" type="submit">Join</button></div>
+        <div class="row"><button class="btn primary" type="submit">Save my PIN</button></div>
         <div class="status" id="sjStatus"></div>
       </form>
     </div>
@@ -795,6 +797,7 @@ section[data-tab]{padding-block:40px}
         <div class="row"><button class="btn" type="button" id="giftHide">Hide</button></div>
       </div>
     </div>
+    <p class="fine" id="santaRules"></p>
     <p class="fine">The draw happens on the server. Nobody, not even the organizer, can see who got whom. You only see your own match with your PIN.</p>
   </div>
 </section>
@@ -1274,7 +1277,11 @@ section[data-tab]{padding-block:40px}
   /* ================= SECRET SANTA ================= */
   var S={drawn:false,people:[]};
   function santaErr(e){var m=(e&&e.message)||'';
-    if(/taken/.test(m))return 'That name is already in. Pick another, or use "See your match".';
+    if(/taken/.test(m))return 'That name is already on the list.';
+    if(/unclaimed/.test(m))return 'Set your PIN first (box above).';
+    if(/claimed/.test(m))return 'That name already has a PIN. If it was not you, ask the organizer to reset it.';
+    if(/no_valid_draw/.test(m))return "The rules make a fair draw impossible. Remove a rule and try again.";
+    if(/bad_rule/.test(m))return 'Pick two different people.';
     if(/bad_pin/.test(m))return 'PIN must be 4 to 8 digits.';
     if(/wrong/.test(m))return 'Name or PIN is wrong.';
     if(/locked/.test(m))return 'Too many tries. Ask the organizer to unlock you.';
@@ -1285,20 +1292,24 @@ section[data-tab]{padding-block:40px}
     return friendly(e)}
   async function santaLoad(){
     try{S=await acall('santa_status',{})}catch(e){return}
-    var sc=C.santa||{};
+    var sc=C.santa||{},un=S.unclaimed||[];
     $('#santaInfo').textContent=[sc.budget?'Budget '+sc.budget:'',sc.when||''].filter(Boolean).join(' · ');
-    $('#santaState').innerHTML='<span class="sbadge '+(S.drawn?'done':'open')+'">'+(S.drawn?'🎁 Names drawn':'⏳ Joining open')+'</span>'+
-      S.people.map(function(n){return '<span class="chip">'+avatar(n,n)+esc(n)+'</span>'}).join('');
-    $('#santaJoinCard').hidden=!!S.drawn;
-    $('#srTitle').textContent=S.drawn?'See your match':'Your entry';
+    $('#santaState').innerHTML='<span class="sbadge '+(S.drawn?'done':'open')+'">'+(S.drawn?'🎁 Names drawn':'⏳ Not drawn yet')+'</span>'+
+      S.people.map(function(n){var no=un.indexOf(n)>=0;return '<span class="chip'+(no?' nopin':'')+'">'+avatar(n,n)+esc(n)+(no?' <i>no PIN yet</i>':'')+'</span>'}).join('');
+    $('#santaJoinCard').hidden=!un.length;
+    var cur=$('#sjName').value;
+    $('#sjName').innerHTML='<option value="">Choose your name</option>'+un.map(function(n){return '<option'+(n===cur?' selected':'')+'>'+esc(n)+'</option>'}).join('');
+    $('#srTitle').textContent=S.drawn?'See your match':'Check your entry';
+    var rl=(S.rules||[]).map(function(r){return r.a+' & '+r.b}).join(', ');
+    $('#santaRules').textContent=rl?"Can't pick each other: "+rl+'.':'';
     if(!$('#srName').value)$('#srName').value=get('ak-santa-name')||get('ak-name')||'';
-    if(!$('#sjName').value)$('#sjName').value=get('ak-name')||'';
   }
   $('#santaJoin').addEventListener('submit',async function(e){e.preventDefault();
-    var n=$('#sjName').value.trim(),p=$('#sjPin').value.trim();
+    var n=$('#sjName').value,p=$('#sjPin').value.trim();
+    if(!n){stat('sjStatus','Choose your name.',true);return}
     if(!/^[0-9]{4,8}$/.test(p)){stat('sjStatus','PIN must be 4 to 8 digits.',true);return}
-    try{await acall('santa_join',{p_name:n,p_pin:p,p_wish:$('#sjWish').value.trim()});set('ak-santa-name',n);
-      stat('sjStatus',"You're in! Remember your PIN.");$('#sjPin').value='';$('#sjWish').value='';$('#srName').value=n;santaLoad()}
+    try{var r=await acall('santa_claim',{p_name:n,p_pin:p,p_wish:$('#sjWish').value.trim()});if(r&&r.error)throw {message:r.error};
+      set('ak-santa-name',n);stat('sjStatus','Saved! Remember your PIN.');$('#sjPin').value='';$('#sjWish').value='';$('#srName').value=n;santaLoad()}
     catch(err){stat('sjStatus',santaErr(err),true)}});
   var lastReveal=null;
   $('#santaReveal').addEventListener('submit',async function(e){e.preventDefault();
@@ -1316,33 +1327,40 @@ section[data-tab]{padding-block:40px}
 
   function santaAdminBuild(form){
     form.innerHTML='<div class="santa-admin"><p class="sub" id="saInfo">Loading…</p><div class="modlist" id="saList"></div>'+
+      '<div class="row" id="saAddRow"><label class="field" for="saNew">Add a person<input id="saNew" maxlength="40"></label><button class="btn" type="button" id="saAdd">Add</button></div>'+
+      '<h3 class="modh">Can\'t pick each other</h3><div class="modlist" id="saRules"></div>'+
+      '<div class="row" id="saRuleRow"><label class="field" for="saA">Person<select id="saA"></select></label><label class="field" for="saB">and<select id="saB"></select></label><button class="btn" type="button" id="saRuleAdd">Add rule</button></div>'+
       '<div class="row"><button class="btn primary" type="button" id="saDraw">Draw names</button><button class="btn" type="button" id="saReset">Undo draw</button></div>'+
-      '<p class="fine">You can\'t see the matches here either. "Undo draw" lets people join again, then draw again.</p></div>';
+      '<p class="fine">You can\'t see the matches here either. "Reset PIN" lets that person set a new PIN themselves.</p></div>';
     async function refresh(){try{S=await acall('santa_status',{})}catch(e){}
-      $('#saInfo').textContent=S.people.length+' people · '+(S.drawn?'names drawn':'not drawn yet');
-      $('#saDraw').hidden=!!S.drawn;$('#saReset').hidden=!S.drawn;
-      $('#saList').innerHTML=S.people.map(function(n){return '<div class="moditem"><div>'+esc(n)+'</div><span class="row">'+
+      var un=S.unclaimed||[];
+      $('#saInfo').textContent=S.people.length+' people · '+(S.people.length-un.length)+' have a PIN · '+(S.drawn?'names drawn':'not drawn yet');
+      $('#saDraw').hidden=!!S.drawn;$('#saReset').hidden=!S.drawn;$('#saAddRow').hidden=!!S.drawn;$('#saRuleRow').hidden=!!S.drawn;
+      $('#saList').innerHTML=S.people.map(function(n){return '<div class="moditem"><div>'+esc(n)+'<small>'+(un.indexOf(n)>=0?'No PIN yet':'PIN set')+'</small></div><span class="row">'+
         '<button class="btn" type="button" data-sa="unlock" data-n="'+esc(n)+'">Unlock</button>'+
-        '<button class="btn" type="button" data-sa="pin" data-n="'+esc(n)+'">New PIN</button>'+
-        (S.drawn?'':'<button class="btn" type="button" data-sa="remove" data-n="'+esc(n)+'">Remove</button>')+'</span></div>'}).join('')||'<p class="empty">Nobody has joined yet.</p>'}
+        '<button class="btn" type="button" data-sa="pin" data-n="'+esc(n)+'">Reset PIN</button>'+
+        (S.drawn?'':'<button class="btn" type="button" data-sa="remove" data-n="'+esc(n)+'">Remove</button>')+'</span></div>'}).join('')||'<p class="empty">Nobody yet.</p>';
+      $('#saRules').innerHTML=(S.rules||[]).map(function(r){return '<div class="moditem"><div>'+esc(r.a)+' & '+esc(r.b)+'</div>'+(S.drawn?'':'<button class="btn" type="button" data-sa="ruledel" data-id="'+r.id+'">Remove</button>')+'</div>'}).join('')||'<p class="empty">No rules.</p>';
+      var opts=S.people.map(function(n){return '<option>'+esc(n)+'</option>'}).join('');$('#saA').innerHTML=opts;$('#saB').innerHTML=opts;if(S.people.length>1)$('#saB').selectedIndex=1}
     var armed=null;
     form.addEventListener('click',async function(e){
       var b=e.target.closest('button');if(!b)return;
-      var act=b.id==='saDraw'?'draw':b.id==='saReset'?'reset':b.dataset.sa;if(!act)return;
+      var act={saDraw:'draw',saReset:'reset',saAdd:'add',saRuleAdd:'ruleadd'}[b.id]||b.dataset.sa;if(!act)return;
       var n=b.dataset.n||'';
-      if(act==='pin'){var row=b.closest('.moditem');if(row.querySelector('input'))return;
-        var f=document.createElement('span');f.className='row';f.innerHTML='<label class="field" for="np-x">New PIN<input id="np-x" inputmode="numeric" maxlength="8"></label><button class="btn primary" type="button" data-sa="pinsave" data-n="'+esc(n)+'">Set</button>';row.appendChild(f);return}
-      if((act==='draw'||act==='reset'||act==='remove')&&armed!==b){armed=b;var t=b.textContent;b.textContent='Tap again to confirm';setTimeout(function(){if(armed===b){armed=null;b.textContent=t}},4000);return}
+      if(['draw','reset','remove','pin'].indexOf(act)>=0&&armed!==b){armed=b;var t=b.textContent;b.textContent='Tap again to confirm';setTimeout(function(){if(armed===b){armed=null;b.textContent=t}},4000);return}
       armed=null;b.disabled=true;
       try{
         if(act==='draw')await acall('santa_admin_draw',{p_pass:adminPass});
         else if(act==='reset')await acall('santa_admin_reset',{p_pass:adminPass});
         else if(act==='remove')await acall('santa_admin_remove',{p_pass:adminPass,p_name:n});
         else if(act==='unlock')await acall('santa_admin_unlock',{p_pass:adminPass,p_name:n,p_new_pin:null});
-        else if(act==='pinsave'){var v=b.closest('.moditem').querySelector('input').value.trim();if(!/^[0-9]{4,8}$/.test(v)){toast('PIN must be 4 to 8 digits.');b.disabled=false;return}
-          await acall('santa_admin_unlock',{p_pass:adminPass,p_name:n,p_new_pin:v})}
-        toast({draw:'Names drawn!',reset:'Draw undone',remove:'Removed',unlock:'Unlocked',pinsave:'PIN changed'}[act]);await refresh()}
-      catch(err){toast(santaErr(err));b.disabled=false}});
+        else if(act==='pin')await acall('santa_admin_reset_pin',{p_pass:adminPass,p_name:n});
+        else if(act==='add'){var v=$('#saNew').value.trim();if(!v){b.disabled=false;return}await acall('santa_admin_add',{p_pass:adminPass,p_name:v});$('#saNew').value=''}
+        else if(act==='ruleadd')await acall('santa_admin_rule',{p_pass:adminPass,p_a:$('#saA').value,p_b:$('#saB').value,p_remove_id:null});
+        else if(act==='ruledel')await acall('santa_admin_rule',{p_pass:adminPass,p_a:null,p_b:null,p_remove_id:+b.dataset.id});
+        toast({draw:'Names drawn!',reset:'Draw undone',remove:'Removed',unlock:'Unlocked',pin:'PIN cleared',add:'Added',ruleadd:'Rule added',ruledel:'Rule removed'}[act]);await refresh()}
+      catch(err){toast(santaErr(err))}
+      b.disabled=false});
     refresh();
   }
   if(current()==='santa')santaLoad();
