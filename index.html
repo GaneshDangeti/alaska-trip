@@ -788,7 +788,12 @@ section[data-tab]{padding-block:40px}
       <form id="stPin" autocomplete="off" hidden>
         <h3 class="ph" id="spHello">Enter your PIN</h3>
         <label class="field" for="spPin">Your PIN<input id="spPin" inputmode="numeric" maxlength="8" type="password" autocomplete="current-password" required></label>
-        <div class="row"><button class="btn primary" type="submit">Open</button></div>
+        <div class="row"><button class="btn primary" type="submit">Open</button><button class="btn" type="button" id="spForgot">Forgot PIN?</button></div>
+      </form>
+      <form id="stReset" autocomplete="off" hidden>
+        <h3 class="ph">Set a new PIN</h3>
+        <label class="field" for="srNew">New PIN (4 to 8 digits)<input id="srNew" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" type="password" autocomplete="new-password" required></label>
+        <div class="row"><button class="btn primary" type="submit">Save new PIN</button><button class="btn" type="button" id="srCancel">Cancel</button></div>
       </form>
       <div class="status" id="stStatus"></div>
       <div class="gift" id="gift" hidden>
@@ -1308,7 +1313,7 @@ section[data-tab]{padding-block:40px}
   }
   // ---- two-step: email code, then PIN ----
   var stEmail='',stPin='';
-  function stShow(step){['stEmail','stCode','stSetup','stPin'].forEach(function(id){$('#'+id).hidden=id!==step});$('#gift').hidden=true;if(step)stat('stStatus','')}
+  function stShow(step){['stEmail','stCode','stSetup','stPin','stReset'].forEach(function(id){$('#'+id).hidden=id!==step});$('#gift').hidden=true;if(step)stat('stStatus','')}
   function stErr(e){var m=(e&&(e.message||e.code))||'';
     if(/rate|429|security purposes/i.test(m))return 'Too many emails. Wait a minute and try again.';
     if(/expired|invalid|otp/i.test(m))return 'That code is wrong or expired. Try again.';
@@ -1338,8 +1343,14 @@ section[data-tab]{padding-block:40px}
     try{var r=await acall('santa_register',{p_name:n,p_pin:p,p_wish:$('#ssWish').value.trim()});if(r&&r.error)throw {message:r.error};
       $('#ssPin').value='';stPin=p;santaLoad();await stOpen()}catch(err){stat('stStatus',stErr(err),true)}});
   $('#stPin').addEventListener('submit',async function(e){e.preventDefault();stPin=$('#spPin').value.trim();$('#spPin').value='';stat('stStatus','Checking…');await stOpen()});
+  $('#spForgot').addEventListener('click',function(){stShow('stReset');setTimeout(function(){$('#srNew').focus()},50)});
+  $('#srCancel').addEventListener('click',function(){stShow('stPin')});
+  $('#stReset').addEventListener('submit',async function(e){e.preventDefault();var p=$('#srNew').value.trim();
+    if(!/^[0-9]{4,8}$/.test(p)){stat('stStatus','PIN must be 4 to 8 digits.',true);return}
+    try{var r=await acall('santa_reset_my_pin',{p_new_pin:p});if(r&&r.error)throw {message:r.error};
+      $('#srNew').value='';stPin=p;toast('New PIN saved');await stOpen()}catch(err){stat('stStatus',stErr(err),true)}});
   async function stOpen(){
-    try{var r=await acall('santa_open',{p_pin:stPin});if(r&&r.error)throw {message:r.error}}catch(err){stat('stStatus',stErr(err),true);if(/locked|no_session/.test((err&&err.message)||'')){await sb.auth.signOut();stShow('stEmail')}return}
+    try{var r=await acall('santa_open',{p_pin:stPin});if(r&&r.error)throw {message:r.error}}catch(err){stat('stStatus',stErr(err),true);var em=(err&&err.message)||'';if(/locked/.test(em)){stShow('stReset');stat('stStatus','Too many wrong PINs. Set a new PIN to unlock.',true)}else if(/no_session/.test(em)){await sb.auth.signOut();stShow('stEmail')}return}
     stShow(null);stat('stStatus','');$('#mwText').value=r.my_wish||'';
     if(!r.drawn){$('.giftbox').hidden=true;$('.gift-k').textContent="You're set up, "+r.me+". Names haven't been drawn yet.";$('#giftName').textContent='';$('#giftWish').textContent='Come back after the draw.'}
     else{$('.giftbox').hidden=false;$('.gift-k').textContent="You're buying a gift for";$('#giftName').textContent=r.giftee;$('#giftWish').textContent=r.wish?'Hints: '+r.wish:'No gift hints yet.'}
