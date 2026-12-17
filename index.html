@@ -581,7 +581,7 @@ section[data-tab]{padding-block:40px}
 .costlist div{display:flex;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--sky-3);font-size:15px}
 .costlist div:last-child{border-bottom:none}
 .costlist span:last-child{font-family:var(--mono);font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.costlist .opt{color:var(--frost)}
+.costlist .optional{color:var(--frost)}
 .costlist .tot{background:var(--sky);font-weight:700}
 .costlist .tot span:last-child{color:var(--aurora)}
 
@@ -720,9 +720,9 @@ section[data-tab]{padding-block:40px}
     <h2 class="h">Cost per person</h2>
     <div class="costtop">
       <b id="bTotal">—</b>
-      <div class="sizepick" role="group" aria-label="Group size"><span>People</span><button type="button" class="btn" data-size="6">6</button><button type="button" class="btn" data-size="8">8</button><button type="button" class="btn" data-size="10">10</button></div>
+      <div class="sizepick"><span>Split 9 ways</span></div>
     </div>
-    <p class="sub">Estimates, flights included.</p>
+    <p class="sub">Booked costs plus estimates for gas, food and activities.</p>
     <div class="costlist" id="costlist"></div>
   </div>
 </section>
@@ -980,10 +980,10 @@ section[data-tab]{padding-block:40px}
   /* ================= CONTENT (editable in admin) ================= */
   var DEF={
     trip:{title_a:'Chasing the',title_em:'aurora',title_b:'in Alaska',sub:"Christmas to New Year's · Fairbanks, Talkeetna & Anchorage",
-      depart:'2026-12-24T18:25',dates:'Dec 24 – Jan 3',places:'Fairbanks → Anchorage → Fairbanks',cost:'~$1,900 – $2,600'},
+      depart:'2026-12-24T18:25',dates:'Dec 24 – Jan 3',places:'Fairbanks → Anchorage → Fairbanks',cost:'~$1,600 – $1,900'},
     days:[
       {date:'Dec 24',icon:'fly',what:'Fly Tampa → Fairbanks',sleep:'On the plane',details:['Alaska Airlines 333, leaves Tampa 6:25 pm','Connect in Seattle','Land Fairbanks 1:48 am (Dec 25)']},
-      {date:'Dec 25',icon:'drive',what:'Land, pick up the SUV, Christmas',sleep:'Fairbanks home',details:['Pick up the Enterprise AWD SUV at the airport','Check in to the Fairbanks home','Easy Christmas, aurora at night']},
+      {date:'Dec 25',icon:'drive',what:'Land, pick up the SUVs, Christmas',sleep:'Fairbanks home',details:['Pick up both Enterprise AWD SUVs at the airport','Check in to the Fairbanks home','Easy Christmas, aurora at night']},
       {date:'Dec 26',icon:'explore',what:'Museum & North Pole',sleep:'Fairbanks home',details:['Museum of the North','Santa Claus House, North Pole','Groceries']},
       {date:'Dec 27',icon:'explore',what:'Chena Hot Springs',sleep:'Fairbanks home',details:['About 1.5 h each way','Hot springs and Ice Museum','Aurora on the way back if clear']},
       {date:'Dec 28',icon:'drive',what:'Road trip: Fairbanks → Talkeetna',sleep:'Talkeetna house',details:['About 5 h, leave by 9 am','Denali views on a clear day','Small-town evening in Talkeetna']},
@@ -991,13 +991,13 @@ section[data-tab]{padding-block:40px}
       {date:'Dec 30',icon:'explore',what:'Turnagain Arm & Girdwood',sleep:'Anchorage home',details:['Beluga Point and the Wildlife Center','Alyeska tram (optional)','About 1 h each way']},
       {date:'Dec 31',icon:'night',what:"New Year's Eve in Anchorage",sleep:'Anchorage home',details:['Relaxed day in the city','Fireworks downtown at night']},
       {date:'Jan 1',icon:'drive',what:'Drive back: Anchorage → Fairbanks',sleep:'Fairbanks home',details:['About 7–8 h, leave by 8 am','Break in Talkeetna or Cantwell']},
-      {date:'Jan 2',icon:'night',what:'Last day, last aurora',sleep:'Airport',details:['Pack and rest','Return the SUV','Airport by 11:30 pm']},
+      {date:'Jan 2',icon:'night',what:'Last day, last aurora',sleep:'Airport',details:['Pack and rest','Return both SUVs','Airport by 11:30 pm']},
       {date:'Jan 3',icon:'fly',what:'Fly home to Tampa',sleep:'',details:['Delta 2408, leaves Fairbanks 1:55 am','Connect in Seattle and Minneapolis','Land Tampa 10:45 pm']}],
     stays:[
-      {dates:'Dec 25 – 28',nights:'3 nights',name:'Fairbanks home',where:'Fairbanks',status:'Booked',link:''},
-      {dates:'Dec 28 – 29',nights:'1 night',name:'Talkeetna house',where:'Talkeetna · road trip stop',status:'Booked',link:''},
-      {dates:'Dec 29 – Jan 1',nights:'3 nights',name:'Anchorage home',where:"Anchorage · New Year's Eve",status:'Booked',link:''},
-      {dates:'Jan 1 – 3',nights:'2 nights',name:'Fairbanks home',where:'Same home as before · flight 1:55 am Jan 3',status:'Booked',link:''}],
+      {dates:'Dec 25 – 28',nights:'3 nights',name:'Fairbanks home',where:'711 McGrath Road, Fairbanks, AK 99712',status:'Booked',link:'https://www.google.com/maps/search/?api=1&query=711+McGrath+Road%2C+Fairbanks%2C+AK+99712'},
+      {dates:'Dec 28 – 29',nights:'1 night',name:'Talkeetna house',where:'16585 E Thoreau Dr, Talkeetna, AK 99676',status:'Booked',link:'https://www.google.com/maps/search/?api=1&query=16585+E+Thoreau+Dr%2C+Talkeetna%2C+AK+99676'},
+      {dates:'Dec 29 – Jan 1',nights:'3 nights',name:'Anchorage home',where:'3140 Ambergate Drive, Anchorage, AK 99504',status:'Booked',link:'https://www.google.com/maps/search/?api=1&query=3140+Ambergate+Drive%2C+Anchorage%2C+AK+99504'},
+      {dates:'Jan 1 – 3',nights:'2 nights',name:'Fairbanks home',where:'711 McGrath Road, Fairbanks, AK 99712 (same home)',status:'Booked',link:'https://www.google.com/maps/search/?api=1&query=711+McGrath+Road%2C+Fairbanks%2C+AK+99712'}],
     fun:[
       {when:'Every clear night',price:'Free',title:'Northern lights',line:'Best around Fairbanks'},
       {when:'Dec 25',price:'Free',title:'Alaska Christmas',line:'Cook together, snowshoe'},
@@ -1011,12 +1011,13 @@ section[data-tab]{padding-block:40px}
       {when:'Dec 30',price:'$$',title:'Alyeska tram',line:'Mountain views (optional)'},
       {when:'Dec 31',price:'Free',title:'NYE fireworks',line:'Downtown Anchorage'},
       {when:'Optional',price:'$$$',title:'Dog sledding',line:'Book ahead'}],
-    budget:{people:8,items:[
-      {name:'Flights',type:'pp',low:700,high:850,optional:false},
-      {name:'Places to stay',type:'sh',low:3650,high:4900,optional:false},
-      {name:'Cars & gas',type:'sh',low:1800,high:2600,optional:false},
-      {name:'Food',type:'pp',low:350,high:500,optional:false},
-      {name:'Activities & extras',type:'pp',low:150,high:280,optional:false},
+    budget:{people:9,items:[
+      {name:'Flights (booked)',type:'pp',low:529.16,high:529.16,optional:false},
+      {name:'4 homes (booked)',type:'sh',low:3329.11,high:3329.11,optional:false},
+      {name:'2 AWD SUVs (booked)',type:'sh',low:1612.22,high:1612.22,optional:false},
+      {name:'Gas (estimate)',type:'sh',low:250,high:400,optional:false},
+      {name:'Food (estimate)',type:'pp',low:350,high:500,optional:false},
+      {name:'Activities & extras (estimate)',type:'pp',low:150,high:280,optional:false},
       {name:'Dog sledding',type:'pp',low:0,high:150,optional:true}]}
   };
   DEF.santa={budget:'$30',when:'Christmas morning at the cabin'};
@@ -1066,7 +1067,7 @@ section[data-tab]{padding-block:40px}
       return '<details class="day2 '+esc(m)+'"'+(det.length?'':' data-nodet')+'><summary><span class="d">'+esc(x.date)+'</span><span class="ib">'+icon(m)+'</span><span class="w"><b>'+esc(x.what)+'</b>'+(x.sleep?'<span>'+icon('stay')+esc(x.sleep)+'</span>':'')+'</span><span class="chev" aria-hidden="true">'+(det.length?'›':'')+'</span></summary>'+
         (det.length?'<ul>'+det.map(function(l){return '<li>'+esc(l)+'</li>'}).join('')+'</ul>':'')+'</details>'}).join('');
     $('#stays').innerHTML=arr(C.stays).map(function(s){return '<div class="stay2"><div class="dt">'+esc(s.dates)+'<small>'+esc(s.nights)+'</small></div><div><b>'+esc(s.name)+'</b><p>'+esc(s.where)+'</p>'+
-      '<div class="row">'+(s.link?'<a class="btn" href="'+esc(safeUrl(s.link))+'" target="_blank" rel="noopener">View ↗</a>':'')+(s.status?(/^vote$/i.test(s.status)?'<a class="tag" href="#vote">Vote →</a>':'<span class="tag">'+esc(s.status)+'</span>'):'')+'</div></div></div>'}).join('');
+      '<div class="row">'+(s.link?'<a class="btn" href="'+esc(safeUrl(s.link))+'" target="_blank" rel="noopener">Map ↗</a>':'')+(s.status?(/^vote$/i.test(s.status)?'<a class="tag" href="#vote">Vote →</a>':'<span class="tag">'+esc(s.status)+'</span>'):'')+'</div></div></div>'}).join('');
     var glows=['rgba(93,242,176,.2)','rgba(169,139,255,.2)','rgba(255,196,107,.18)','rgba(124,200,255,.18)','rgba(255,143,163,.18)'];
     $('#tiles').innerHTML=arr(C.fun).map(function(h,i){return '<article class="tile" style="--glow:'+glows[i%5]+'"><div class="top"><span class="when">'+esc(h.when)+'</span>'+(h.price?'<span class="price">'+esc(h.price)+'</span>':'')+'</div><h3>'+esc(h.title)+'</h3><p>'+esc(h.line)+'</p></article>'}).join('');
     if(!touched)size=+(C.budget&&C.budget.people)||8;
@@ -1075,7 +1076,7 @@ section[data-tab]{padding-block:40px}
   function renderCost(){
     $$('[data-size]').forEach(function(b){b.classList.toggle('on',+b.dataset.size===size);b.setAttribute('aria-pressed',+b.dataset.size===size)});
     var lo=0,hi=0,rows=arr(C.budget&&C.budget.items).map(function(r){var l=(+r.low||0)/(r.type==='sh'?size:1),h=(+r.high||0)/(r.type==='sh'?size:1);if(!r.optional){lo+=l;hi+=h}
-      return '<div'+(r.optional?' class="opt"':'')+'><span>'+esc(r.name)+(r.optional?' (optional)':'')+'</span><span>'+range(l,h)+'</span></div>'}).join('');
+      return '<div'+(r.optional?' class="optional"':'')+'><span>'+esc(r.name)+(r.optional?' (optional)':'')+'</span><span>'+range(l,h)+'</span></div>'}).join('');
     $('#costlist').innerHTML=rows+'<div class="tot"><span>Total</span><span>'+range(lo,hi)+'</span></div>';
     $('#bTotal').textContent=range(lo,hi);
   }
