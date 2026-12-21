@@ -1427,7 +1427,7 @@ section[data-tab]{padding-block:40px}
     return santaErr(e)}
   $('#stEmail').addEventListener('submit',async function(e){e.preventDefault();
     stEmail=$('#seEmail').value.trim().toLowerCase();stat('stStatus','Sending…');
-    var r=await sb.auth.signInWithOtp({email:stEmail,options:{shouldCreateUser:true}});
+    var r=await sb.auth.signInWithOtp({email:stEmail,options:{shouldCreateUser:true,emailRedirectTo:'https://alaska-aurora-trip.netlify.app/?for=santa'}});
     if(r.error){stat('stStatus',stErr(r.error),true);return}
     set('ak-santa-email',stEmail);stShow('stCode');$('#seSent').textContent='We sent a code to '+stEmail+'.';setTimeout(function(){$('#seCode').focus()},50)});
   $$('[data-sback]').forEach(function(b){b.addEventListener('click',function(){stShow('stEmail')})});
@@ -1538,7 +1538,7 @@ section[data-tab]{padding-block:40px}
       return}
     SP.me=me.person;$('#spNotify').checked=!!me.person.email_notify;spSign(null);await spLoad()}
   $('#spEmailF').addEventListener('submit',async function(e){e.preventDefault();var em=$('#spEmail').value.trim().toLowerCase();stat('spStatus','Sending…');
-    var r=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true}});
+    var r=await sb.auth.signInWithOtp({email:em,options:{shouldCreateUser:true,emailRedirectTo:'https://alaska-aurora-trip.netlify.app/?for=split'}});
     if(r.error){stat('spStatus',spErr(r.error),true);return}
     SP.email=em;set('ak-santa-email',em);spSign('spCodeF');$('#spSent').textContent='We sent a code to '+em+'.';setTimeout(function(){$('#spCode').focus()},50)});
   $('#spBack').addEventListener('click',function(){spSign('spEmailF')});
