@@ -927,7 +927,7 @@ body.sp-locked .sp-sum .row{display:none}
   <div class="wrap s-wrap">
     <h2 class="h">Split admin</h2>
     <form id="saLogin" class="card" autocomplete="off">
-      <label class="field" for="saPass">Passcode<input id="saPass" type="password" autocomplete="current-password" required></label>
+      <label class="field" for="saPass">Admin PIN<input id="saPass" type="password" inputmode="numeric" maxlength="8" autocomplete="off" required></label>
       <div class="row"><button class="btn primary" type="submit">Unlock</button></div>
       <div class="status" id="saLoginStatus"></div>
     </form>
@@ -942,8 +942,6 @@ body.sp-locked .sp-sum .row{display:none}
       <p class="fine">"Reset email" frees that name so the person can sign in again with a different email. Their Santa PIN stays the same.</p>
       <div class="sp-h3"><span>All entries</span><label class="sp-toggle"><input type="checkbox" id="saShowDel"> Show deleted</label></div>
       <div class="sp-list" id="saList"></div>
-      <div class="sp-h3"><span>Change passcode</span></div>
-      <form class="row" id="saPassF" autocomplete="off"><label class="field" for="saNew">New passcode<input id="saNew" type="password" minlength="4" autocomplete="new-password" required></label><button class="btn" type="submit">Save</button></form>
       <div class="status" id="saStatus"></div>
     </div>
   </div>
@@ -1082,6 +1080,7 @@ body.sp-locked .sp-sum .row{display:none}
 
   var done=false;
   function finish(){if(done)return;done=true;intro.classList.add('out');document.body.classList.remove('intro-lock');setTimeout(function(){intro.remove()},950)}
+  if(/^#(split|splitadmin|admin)$/.test(location.hash)){done=true;intro.remove();document.body.classList.remove('intro-lock');return}
   document.getElementById('skip').addEventListener('click',function(e){e.stopPropagation();finish()});
   intro.addEventListener('click',finish);
   var still=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1873,7 +1872,7 @@ body.sp-locked .sp-sum .row{display:none}
   var SA={pass:sget('ak-split-admin'),b:null};
   function saName(id){if(SA.b&&id===SA.b.admin)return 'Admin';var p=SA.b&&SA.b.people.find(function(x){return x.id===id});return p?p.name:'Someone'}
   function saOpen(){$('#saLogin').hidden=!!SA.pass;$('#saApp').hidden=!SA.pass;if(SA.pass)saLoad();else setTimeout(function(){$('#saPass').focus()},50)}
-  async function saLoad(){try{var d=await acall('split_admin_board',{p_pass:SA.pass});if(d&&d.error){SA.pass=null;sset('ak-split-admin',null);saOpen();stat('saLoginStatus','Wrong passcode.',true);return}SA.b=d;saRender()}catch(e){stat('saStatus',friendly(e),true)}}
+  async function saLoad(){try{var d=await acall('split_admin_board',{p_pass:SA.pass});if(d&&d.error){SA.pass=null;sset('ak-split-admin',null);saOpen();stat('saLoginStatus','Wrong PIN.',true);return}SA.b=d;saRender()}catch(e){stat('saStatus',friendly(e),true)}}
   function saRender(){var b=SA.b,live=b.expenses.filter(function(e){return !e.deleted});
     var spent=0,pin=0,pout=0,pspent=0;live.forEach(function(e){var a=cents(e.amount);if(e.pool==='topup')pin+=a;else if(e.pool==='refund')pout+=a;else if(e.pool==='spend'){pspent+=a;spent+=a}else if(e.kind==='expense')spent+=a});
     $('#saLockState').textContent=b.locked?'🔒 Locked':'🔓 Open';$('#saLockState').className=b.locked?'sp-neg':'sp-pos';
@@ -1895,12 +1894,9 @@ body.sp-locked .sp-sum .row{display:none}
     saArmed=null;if(btn)btn.disabled=true;
     try{var r=await acall('split_admin_action',{p_pass:SA.pass,p_action:act,p_id:id==null?null:String(id),p_on:on});if(r&&r.error)throw {message:r.error};
       toast({lock:on?'Split locked':'Split unlocked',delete:on?'Deleted':'Restored',notify:on?'Emails on':'Emails off',reset_email:'Email reset'}[act]);await saLoad()}
-    catch(err){toast(/not_admin/.test(err.message)?'Wrong passcode.':friendly(err));if(btn)btn.disabled=false}}
+    catch(err){toast(/not_admin/.test(err.message)?'Wrong PIN.':friendly(err));if(btn)btn.disabled=false}}
   $('#saLockBtn').addEventListener('click',function(){saAct('lock',null,!SA.b.locked,this)});
   $('#saApp').addEventListener('click',function(e){var b=e.target.closest('[data-sa2]');if(!b)return;saAct(b.dataset.sa2,b.dataset.id,b.dataset.on==null?null:b.dataset.on==='1',b)});
-  $('#saPassF').addEventListener('submit',async function(e){e.preventDefault();var n=$('#saNew').value;
-    try{var r=await acall('split_admin_set_pass',{p_pass:SA.pass,p_new:n});if(r&&r.error)throw {message:r.error};SA.pass=n;sset('ak-split-admin',n);$('#saNew').value='';toast('Passcode changed')}
-    catch(err){stat('saStatus',/short/.test(err.message)?'Use at least 4 characters.':friendly(err),true)}});
   if(current()==='splitadmin')saOpen();
   sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'){SP.me=null;SP.b=null;if(current()==='split')spSign('spEmailF')}});
   if(current()==='split')spInit();
