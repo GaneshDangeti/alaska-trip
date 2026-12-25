@@ -627,6 +627,8 @@ section[data-tab]{padding-block:40px}
 @media (prefers-reduced-motion:reduce){.giftbox .lid,.gift-name{animation:none}}
 
 /* ---------- split ---------- */
+body.sp-locked #spAdd,body.sp-locked #spSettle,body.sp-locked [data-pool],body.sp-locked [data-settle],body.sp-locked [data-restore],body.sp-locked #spEdit,body.sp-locked #spDelete,body.sp-locked #spRestore,body.sp-locked #spComF{display:none!important}
+body.sp-locked .sp-sum .row{display:none}
 .sp-poolcard{grid-template-columns:1fr;margin-bottom:4px}
 .sp-poolcard b{display:block;font-family:var(--display);font-size:clamp(28px,7vw,40px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
 .sp-poolcard small{color:var(--frost);font-size:14px}
@@ -813,6 +815,7 @@ section[data-tab]{padding-block:40px}
       <div class="status" id="spStatus"></div>
     </div>
     <div id="spApp" hidden>
+      <div class="offline" id="spLocked" hidden>🔒 Split is locked by the admin. You can look, but not change anything.</div>
       <div class="card sp-sum">
         <div><span class="eyebrow" id="spHi"></span><b id="spNet">—</b><small id="spNetL"></small></div>
         <div class="row"><button class="btn primary" type="button" id="spAdd">+ Add expense</button><button class="btn" type="button" id="spSettle">Settle up</button></div>
@@ -827,7 +830,7 @@ section[data-tab]{padding-block:40px}
       <div id="spView"></div>
       <div class="row sp-foot">
         <label class="sp-toggle"><input type="checkbox" id="spNotify"> Email me when something changes</label>
-        <span class="row"><button class="btn" type="button" id="spCsv">Export CSV</button><button class="btn" type="button" id="spOut">Sign out</button></span>
+        <span class="row"><button class="btn" type="button" id="spCsv">Export CSV</button><button class="btn" type="button" id="spOut">Sign out</button><a class="btn" href="#splitadmin">Admin</a></span>
       </div>
     </div>
   </div>
@@ -917,6 +920,32 @@ section[data-tab]{padding-block:40px}
     <p class="fine">To see your match you need a code from your email and your PIN, every time.</p>
     <p class="fine" id="santaRules"></p>
     <p class="fine">The draw happens on the server. Nobody, not even the organizer, can see who got whom. You only see your own match with your PIN.</p>
+  </div>
+</section>
+
+<section data-tab="splitadmin" class="adminsec">
+  <div class="wrap s-wrap">
+    <h2 class="h">Split admin</h2>
+    <form id="saLogin" class="card" autocomplete="off">
+      <label class="field" for="saPass">Passcode<input id="saPass" type="password" autocomplete="current-password" required></label>
+      <div class="row"><button class="btn primary" type="submit">Unlock</button></div>
+      <div class="status" id="saLoginStatus"></div>
+    </form>
+    <div id="saApp" hidden>
+      <div class="card sp-poolcard">
+        <div><span class="eyebrow">Split is</span><b id="saLockState">—</b><small id="saStats"></small></div>
+        <div class="row"><button class="btn primary" type="button" id="saLockBtn">Lock</button><button class="btn" type="button" id="saOutBtn">Close admin</button></div>
+      </div>
+      <p class="fine">Locking makes Split read-only for everyone (use it once you've all settled up). Nothing is lost; unlock any time.</p>
+      <div class="sp-h3"><span>People</span></div>
+      <div class="sp-list" id="saPeople"></div>
+      <p class="fine">"Reset email" frees that name so the person can sign in again with a different email. Their Santa PIN stays the same.</p>
+      <div class="sp-h3"><span>All entries</span><label class="sp-toggle"><input type="checkbox" id="saShowDel"> Show deleted</label></div>
+      <div class="sp-list" id="saList"></div>
+      <div class="sp-h3"><span>Change passcode</span></div>
+      <form class="row" id="saPassF" autocomplete="off"><label class="field" for="saNew">New passcode<input id="saNew" type="password" minlength="4" autocomplete="new-password" required></label><button class="btn" type="submit">Save</button></form>
+      <div class="status" id="saStatus"></div>
+    </div>
   </div>
 </section>
 
@@ -1133,7 +1162,7 @@ section[data-tab]{padding-block:40px}
 
   /* ================= TABS ================= */
   var TABS=[['home','Home'],['plan','Plan'],['stay','Stay'],['fun','Fun'],['cost','Cost'],['split','Split'],['vote','Vote'],['ideas','Ideas'],['santa','Santa']];
-  var ids=TABS.map(function(t){return t[0]}),ALL=ids.concat(['admin']),tabs=$('#tabs');
+  var ids=TABS.map(function(t){return t[0]}),ALL=ids.concat(['admin','splitadmin']),tabs=$('#tabs');
   var PAGEKEY_OK={home:1,plan:1,stay:1,fun:1,cost:1,vote:1,ideas:1};
   TABS.forEach(function(t){var a=document.createElement('a');a.className='tab';a.href='#'+t[0];a.textContent=t[1];a.dataset.go=t[0];tabs.appendChild(a)});
   TABS.forEach(function(t){
@@ -1156,6 +1185,7 @@ section[data-tab]{padding-block:40px}
     if(cur==='admin'&&typeof adminOpen==='function')adminOpen();
     if(cur==='santa'&&typeof santaLoad==='function')santaLoad();
     if(cur==='split'&&SP)spInit();
+    if(cur==='splitadmin'&&SP)saOpen();
   }
   window.addEventListener('hashchange',function(){show(true)});
 
@@ -1515,8 +1545,8 @@ section[data-tab]{padding-block:40px}
   function cents(n){return Math.round((+n||0)*100)}
   function usd(c){var neg=c<0;c=Math.abs(Math.round(c));return (neg?'-':'')+'$'+(c/100).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}
   function spPeople(){return (SP.b&&SP.b.people)||[]}
-  function spName(id){if(SP.me&&id===SP.me.id)return 'You';var p=spPeople().find(function(x){return x.id===id});return p?p.name:'Someone'}
-  function spRaw(id){var p=spPeople().find(function(x){return x.id===id});return p?p.name:'Someone'}
+  function spName(id){if(SP.me&&id===SP.me.id)return 'You';if(SP.b&&id===SP.b.admin)return 'Admin';var p=spPeople().find(function(x){return x.id===id});return p?p.name:'Someone'}
+  function spRaw(id){if(SP.b&&id===SP.b.admin)return 'Admin';var p=spPeople().find(function(x){return x.id===id});return p?p.name:'Someone'}
   function spAv(id){var n=spRaw(id);return avatar(n,n)}
   function fdate(d){return new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}
   function today(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -1526,6 +1556,7 @@ section[data-tab]{padding-block:40px}
     if(/bad_amount/.test(m))return 'Enter an amount.';
     if(/bad_description/.test(m))return 'Add a description.';
     if(/not_member/.test(m))return 'This email is not on the trip list.';
+    if(/locked/.test(m))return 'Split is locked by the admin.';
     if(/rate|429|security purposes/i.test(m))return 'Too many emails. Wait a minute and try again.';
     if(/expired|invalid|otp/i.test(m))return 'That code is wrong or expired. Try again.';
     return friendly(e)}
@@ -1588,7 +1619,7 @@ section[data-tab]{padding-block:40px}
   function spMine(e){var me=SP.me.id,p=0,s=0;e.payers.forEach(function(x){if(x.p===me)p+=cents(x.a)});e.shares.forEach(function(x){if(x.p===me)s+=cents(x.a)});return {paid:p,share:s,inv:e.payers.concat(e.shares).some(function(x){return x.p===me})}}
 
   // ---- render ----
-  function spRender(){if(!SP.b)return;var c=spCalc(),mine=Math.round(c.net[SP.me.id]||0);
+  function spRender(){if(!SP.b)return;document.body.classList.toggle('sp-locked',!!SP.b.locked);$('#spLocked').hidden=!SP.b.locked;var c=spCalc(),mine=Math.round(c.net[SP.me.id]||0);
     $('#spHi').textContent='Hi '+SP.me.name;
     var n=$('#spNet');n.textContent=mine?usd(Math.abs(mine)):'All settled';n.className=mine>0?'sp-pos':mine<0?'sp-neg':'sp-zero';
     $('#spNetL').textContent=mine>0?'you are owed in total':mine<0?'you owe in total':'You don\'t owe anyone.';
@@ -1837,6 +1868,40 @@ section[data-tab]{padding-block:40px}
     rows.push(['','Left in pool (per person)','','','USD'].concat(ppl.map(function(p){return ((ptot[p.id]||0)/100).toFixed(2)})));
     var blob=new Blob([rows.map(function(r){return r.map(q).join(',')}).join('\n')],{type:'text/csv'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download='alaska-trip-split.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)});
+
+  /* ================= SPLIT ADMIN ================= */
+  var SA={pass:sget('ak-split-admin'),b:null};
+  function saName(id){if(SA.b&&id===SA.b.admin)return 'Admin';var p=SA.b&&SA.b.people.find(function(x){return x.id===id});return p?p.name:'Someone'}
+  function saOpen(){$('#saLogin').hidden=!!SA.pass;$('#saApp').hidden=!SA.pass;if(SA.pass)saLoad();else setTimeout(function(){$('#saPass').focus()},50)}
+  async function saLoad(){try{var d=await acall('split_admin_board',{p_pass:SA.pass});if(d&&d.error){SA.pass=null;sset('ak-split-admin',null);saOpen();stat('saLoginStatus','Wrong passcode.',true);return}SA.b=d;saRender()}catch(e){stat('saStatus',friendly(e),true)}}
+  function saRender(){var b=SA.b,live=b.expenses.filter(function(e){return !e.deleted});
+    var spent=0,pin=0,pout=0,pspent=0;live.forEach(function(e){var a=cents(e.amount);if(e.pool==='topup')pin+=a;else if(e.pool==='refund')pout+=a;else if(e.pool==='spend'){pspent+=a;spent+=a}else if(e.kind==='expense')spent+=a});
+    $('#saLockState').textContent=b.locked?'🔒 Locked':'🔓 Open';$('#saLockState').className=b.locked?'sp-neg':'sp-pos';
+    $('#saLockBtn').textContent=b.locked?'Unlock':'Lock';
+    $('#saStats').textContent=live.length+' entries · '+usd(spent)+' spent · pool '+usd(pin-pout-pspent)+' · '+b.people.filter(function(p){return p.linked}).length+'/'+b.people.length+' signed in';
+    $('#saPeople').innerHTML=b.people.map(function(p){return '<div class="sp-bal">'+avatar(p.name,p.name)+'<span><b>'+esc(p.name)+'</b><small style="display:block;color:var(--frost);font-size:12px;overflow-wrap:anywhere">'+(p.email?esc(p.email):'not signed in yet')+'</small></span>'+
+      '<span class="row" style="gap:6px;justify-content:flex-end"><button class="btn" type="button" data-sa2="notify" data-id="'+p.id+'" data-on="'+(p.notify?'0':'1')+'">'+(p.notify?'📧 On':'📧 Off')+'</button>'+(p.linked?'<button class="btn" type="button" data-sa2="reset_email" data-id="'+p.id+'">Reset email</button>':'')+'</span></div>'}).join('');
+    var show=$('#saShowDel').checked,list=b.expenses.filter(function(e){return show||!e.deleted});
+    $('#saList').innerHTML=list.length?list.map(function(e){var t=e.pool==='topup'?'⬇️ Money into the pool':e.pool==='refund'?'⬆️ Paid back from the pool':e.kind==='payment'?'💸 '+esc(saName(e.payers[0]&&e.payers[0].p))+' paid '+esc(saName(e.shares[0]&&e.shares[0].p)):catOf(e.category)[1]+' '+esc(e.description);
+      return '<div class="sp-bal'+(e.deleted?' sp-del':'')+'"><span class="mono" style="font-size:12px;color:var(--frost)">'+esc(fdate(e.date).replace(/, \d{4}$/,''))+'</span><span><b>'+t+'</b><small style="display:block;color:var(--frost);font-size:12px">'+usd(cents(e.amount))+(e.pool==='spend'?' · from pool':'')+' · added by '+esc(saName(e.created_by))+'</small></span>'+
+        '<button class="btn" type="button" data-sa2="delete" data-id="'+e.id+'" data-on="'+(e.deleted?'0':'1')+'">'+(e.deleted?'Restore':'Delete')+'</button></div>'}).join(''):'<p class="empty" style="padding:14px">No entries.</p>'}
+  $('#saLogin').addEventListener('submit',async function(e){e.preventDefault();SA.pass=$('#saPass').value;$('#saPass').value='';stat('saLoginStatus','Checking…');
+    sset('ak-split-admin',SA.pass);$('#saLogin').hidden=true;$('#saApp').hidden=false;stat('saLoginStatus','');await saLoad()});
+  $('#saOutBtn').addEventListener('click',function(){SA.pass=null;SA.b=null;sset('ak-split-admin',null);saOpen()});
+  $('#saShowDel').addEventListener('change',function(){if(SA.b)saRender()});
+  var saArmed=null;
+  async function saAct(act,id,on,btn){var needs=act==='reset_email'||(act==='delete'&&on)||act==='lock';
+    if(btn&&needs&&saArmed!==btn){saArmed=btn;var t=btn.textContent;btn.textContent='Tap again';setTimeout(function(){if(saArmed===btn){saArmed=null;btn.textContent=t}},4000);return}
+    saArmed=null;if(btn)btn.disabled=true;
+    try{var r=await acall('split_admin_action',{p_pass:SA.pass,p_action:act,p_id:id==null?null:String(id),p_on:on});if(r&&r.error)throw {message:r.error};
+      toast({lock:on?'Split locked':'Split unlocked',delete:on?'Deleted':'Restored',notify:on?'Emails on':'Emails off',reset_email:'Email reset'}[act]);await saLoad()}
+    catch(err){toast(/not_admin/.test(err.message)?'Wrong passcode.':friendly(err));if(btn)btn.disabled=false}}
+  $('#saLockBtn').addEventListener('click',function(){saAct('lock',null,!SA.b.locked,this)});
+  $('#saApp').addEventListener('click',function(e){var b=e.target.closest('[data-sa2]');if(!b)return;saAct(b.dataset.sa2,b.dataset.id,b.dataset.on==null?null:b.dataset.on==='1',b)});
+  $('#saPassF').addEventListener('submit',async function(e){e.preventDefault();var n=$('#saNew').value;
+    try{var r=await acall('split_admin_set_pass',{p_pass:SA.pass,p_new:n});if(r&&r.error)throw {message:r.error};SA.pass=n;sset('ak-split-admin',n);$('#saNew').value='';toast('Passcode changed')}
+    catch(err){stat('saStatus',/short/.test(err.message)?'Use at least 4 characters.':friendly(err),true)}});
+  if(current()==='splitadmin')saOpen();
   sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'){SP.me=null;SP.b=null;if(current()==='split')spSign('spEmailF')}});
   if(current()==='split')spInit();
   setInterval(function(){if(!document.hidden&&current()==='split'&&SP.me&&spSheet.hidden)spLoad()},20000);
