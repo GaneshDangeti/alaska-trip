@@ -627,6 +627,9 @@ section[data-tab]{padding-block:40px}
 @media (prefers-reduced-motion:reduce){.giftbox .lid,.gift-name{animation:none}}
 
 /* ---------- split ---------- */
+.sp-poolcard{grid-template-columns:1fr;margin-bottom:4px}
+.sp-poolcard b{display:block;font-family:var(--display);font-size:clamp(28px,7vw,40px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
+.sp-poolcard small{color:var(--frost);font-size:14px}
 .sp-sum{grid-template-columns:1fr auto;align-items:center}
 .sp-sum b{display:block;font-family:var(--display);font-size:clamp(28px,7vw,40px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
 .sp-sum small{color:var(--frost);font-size:14px}
@@ -817,6 +820,7 @@ section[data-tab]{padding-block:40px}
       <div class="seg" role="tablist" id="spSeg">
         <button type="button" role="tab" data-v="exp">Expenses</button>
         <button type="button" role="tab" data-v="bal">Balances</button>
+        <button type="button" role="tab" data-v="pool">🏦 Pool</button>
         <button type="button" role="tab" data-v="act">Activity</button>
         <button type="button" role="tab" data-v="tot">Totals</button>
       </div>
@@ -1558,13 +1562,20 @@ section[data-tab]{padding-block:40px}
   // ---- the math ----
   function spCalc(){var b=SP.b,net={},pair={},cat={},paid={},share={},total=0;
     spPeople().forEach(function(p){net[p.id]=0;paid[p.id]=0;share[p.id]=0});
+    var pool={inp:0,out:0,spent:0,bal:0,pin:{},pout:{},pshare:{}};
     b.expenses.forEach(function(e){if(e.deleted)return;var amt=cents(e.amount);
+      if(e.pool){
+        if(e.pool==='topup'){pool.inp+=amt;e.payers.forEach(function(x){pool.pin[x.p]=(pool.pin[x.p]||0)+cents(x.a)})}
+        else if(e.pool==='refund'){pool.out+=amt;e.shares.forEach(function(x){pool.pout[x.p]=(pool.pout[x.p]||0)+cents(x.a)})}
+        else{pool.spent+=amt;total+=amt;cat[e.category]=(cat[e.category]||0)+amt;e.shares.forEach(function(x){pool.pshare[x.p]=(pool.pshare[x.p]||0)+cents(x.a);share[x.p]=(share[x.p]||0)+cents(x.a)})}
+        return}
       e.payers.forEach(function(x){net[x.p]=(net[x.p]||0)+cents(x.a)});
       e.shares.forEach(function(x){net[x.p]=(net[x.p]||0)-cents(x.a)});
       e.shares.forEach(function(s){e.payers.forEach(function(p){if(s.p===p.p)return;var k=s.p+'|'+p.p;pair[k]=(pair[k]||0)+cents(s.a)*cents(p.a)/amt})});
       if(e.kind==='expense'){total+=amt;cat[e.category]=(cat[e.category]||0)+amt;
         e.payers.forEach(function(x){paid[x.p]=(paid[x.p]||0)+cents(x.a)});e.shares.forEach(function(x){share[x.p]=(share[x.p]||0)+cents(x.a)})}});
-    return {net:net,pair:pair,cat:cat,paid:paid,share:share,total:total}}
+    pool.bal=pool.inp-pool.out-pool.spent;
+    return {net:net,pair:pair,cat:cat,paid:paid,share:share,total:total,pool:pool}}
   function spDebts(c){var out=[];
     if(SP.simplify){
       var cr=[],db=[];Object.keys(c.net).forEach(function(id){var v=Math.round(c.net[id]);if(v>0)cr.push({id:id,v:v});else if(v<0)db.push({id:id,v:-v})});
@@ -1583,7 +1594,7 @@ section[data-tab]{padding-block:40px}
     $('#spNetL').textContent=mine>0?'you are owed in total':mine<0?'you owe in total':'You don\'t owe anyone.';
     $$('#spSeg button').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.v===SP.view))});
     var v=$('#spView'),f=$('#spQ'),hadFocus=f&&document.activeElement===f;
-    if(SP.view==='exp')v.innerHTML=spExpHtml();else if(SP.view==='bal')v.innerHTML=spBalHtml(c);else if(SP.view==='act')v.innerHTML=spActHtml();else v.innerHTML=spTotHtml(c);
+    if(SP.view==='exp')v.innerHTML=spExpHtml();else if(SP.view==='bal')v.innerHTML=spBalHtml(c);else if(SP.view==='act')v.innerHTML=spActHtml();else if(SP.view==='pool')v.innerHTML=spPoolHtml(c);else v.innerHTML=spTotHtml(c);
     if(hadFocus){f=$('#spQ');f.focus();f.setSelectionRange(f.value.length,f.value.length)}}
   function spExpRow(e){var cat=catOf(e.category),m=spMine(e),r;
     if(e.kind==='payment'){var fr=e.payers[0]&&e.payers[0].p,to=e.shares[0]&&e.shares[0].p;
@@ -1593,9 +1604,32 @@ section[data-tab]{padding-block:40px}
     var d=m.paid-m.share;
     r=!m.inv?'<span class="sp-zero">not involved</span>':d>0?'<span class="sp-pos">you lent</span><b class="sp-pos">'+usd(d)+'</b>':d<0?'<span class="sp-neg">you borrowed</span><b class="sp-neg">'+usd(-d)+'</b>':'<span class="sp-zero">no balance</span>';
     return '<button type="button" class="sp-row'+(e.deleted?' sp-del':'')+'" data-x="'+e.id+'"><span class="sp-ic" aria-hidden="true">'+cat[1]+'</span><span><b>'+esc(e.description)+'</b><small>'+who+' '+usd(cents(e.amount))+(e.comments?' · 💬 '+e.comments:'')+(e.receipt?' · 🧾':'')+'</small></span><span class="r">'+r+'</span></button>'}
-  function spExpHtml(){var q=SP.q.toLowerCase(),list=SP.b.expenses.filter(function(e){return !e.deleted&&(!q||(e.description+' '+(e.notes||'')+' '+catOf(e.category)[2]).toLowerCase().indexOf(q)>=0)});
+  function spPoolRow(e){var me=SP.me.id,cat=catOf(e.category),mine=0,r,ic,t,sub;
+    if(e.pool==='topup'){e.payers.forEach(function(x){if(x.p===me)mine+=cents(x.a)});ic='⬇️';
+      t=e.payers.length>1?e.payers.length+' people put in':esc(spName(e.payers[0].p))+' put in';sub=e.description!=='Into the pool'?esc(e.description):'Into the pool';
+      r=mine?'<span class="sp-pos">you put in</span><b class="sp-pos">'+usd(mine)+'</b>':'<span class="sp-zero">'+usd(cents(e.amount))+'</span>'}
+    else if(e.pool==='refund'){e.shares.forEach(function(x){if(x.p===me)mine+=cents(x.a)});ic='⬆️';
+      t='Pool paid back '+(e.shares.length>1?e.shares.length+' people':esc(spName(e.shares[0].p).replace(/^You$/,'you')));sub=e.description!=='Back from the pool'?esc(e.description):'Leftover returned';
+      r=mine?'<span class="sp-neg">you got back</span><b class="sp-neg">'+usd(mine)+'</b>':'<span class="sp-zero">'+usd(cents(e.amount))+'</span>'}
+    else{e.shares.forEach(function(x){if(x.p===me)mine+=cents(x.a)});ic=cat[1];t=esc(e.description);sub='🏦 Pool paid '+usd(cents(e.amount))+(e.comments?' · 💬 '+e.comments:'')+(e.receipt?' · 🧾':'');
+      r=mine?'<span class="sp-zero">your share</span><b>'+usd(mine)+'</b>':'<span class="sp-zero">not involved</span>'}
+    return '<button type="button" class="sp-row'+(e.deleted?' sp-del':'')+'" data-x="'+e.id+'"><span class="sp-ic" aria-hidden="true">'+ic+'</span><span><b>'+t+'</b><small>'+sub+'</small></span><span class="r">'+r+'</span></button>'}
+  function spPoolStand(P,id){return (P.pin[id]||0)-(P.pout[id]||0)-(P.pshare[id]||0)}
+  function spPoolHtml(c){var P=c.pool,me=SP.me.id,mine=spPoolStand(P,me),list=SP.b.expenses.filter(function(e){return !e.deleted&&e.pool});
+    var h='<div class="card sp-poolcard"><div><span class="eyebrow">Pool balance</span><b class="'+(P.bal<0?'sp-neg':'sp-pos')+'">'+usd(P.bal)+'</b><small>'+usd(P.inp)+' in · '+usd(P.spent)+' spent'+(P.out?' · '+usd(P.out)+' paid back':'')+'</small>'+
+      (P.bal<0?'<small class="sp-neg" style="display:block">The pool is short. Time for a top-up.</small>':'')+'</div>'+
+      '<div class="row"><button class="btn primary" type="button" data-pool="topup">+ Add money</button><button class="btn" type="button" data-pool="spend">Spend from pool</button><button class="btn" type="button" data-pool="refund">Pay back</button></div></div>';
+    h+='<p class="fine">Pool money is kept separate from the normal balances. Your pool standing: <b class="'+(mine>0?'sp-pos':mine<0?'sp-neg':'')+'">'+(mine>0?usd(mine)+' left for you':mine<0?'you owe the pool '+usd(-mine):'even')+'</b>.</p>';
+    h+='<div class="sp-h3"><span>Who put in what</span><span class="fine" style="margin:0">in · share · left</span></div><div class="sp-list">'+spPeople().map(function(p){var v=spPoolStand(P,p.id);
+      return '<div class="sp-bal">'+avatar(p.name,p.name)+'<span>'+esc(p.id===me?p.name+' (you)':p.name)+'</span><span class="mono">'+usd(P.pin[p.id]||0)+' · '+usd(P.pshare[p.id]||0)+' · <span class="'+(v>0?'sp-pos':v<0?'sp-neg':'sp-zero')+'">'+usd(v)+'</span></span></div>'}).join('')+'</div>';
+    h+='<p class="fine">"Left" is what each person has remaining in the pool (paid in, minus their share of pool spending, minus anything paid back). Red means they owe the pool.</p>';
+    h+='<div class="sp-h3"><span>Pool history</span></div>';
+    if(!list.length)return h+'<p class="empty">Nothing yet. Tap "+ Add money" when people chip in.</p>';
+    var out='',last='';list.forEach(function(e){var d=fdate(e.date);if(d!==last){out+='<div class="sp-day">'+esc(d)+'</div>';last=d}out+=spPoolRow(e)});
+    return h+'<div class="sp-list">'+out+'</div>'}
+  function spExpHtml(){var q=SP.q.toLowerCase(),list=SP.b.expenses.filter(function(e){return !e.deleted&&!e.pool&&(!q||(e.description+' '+(e.notes||'')+' '+catOf(e.category)[2]).toLowerCase().indexOf(q)>=0)});
     var h='<div class="sp-tools"><label class="field" for="spQ">Search<input id="spQ" value="'+esc(SP.q)+'" placeholder="Groceries, gas…"></label></div>';
-    if(!SP.b.expenses.filter(function(e){return !e.deleted}).length)return h+'<p class="empty">No expenses yet. Tap "+ Add expense" when you pay for something.</p>';
+    if(!SP.b.expenses.filter(function(e){return !e.deleted&&!e.pool}).length)return h+'<p class="empty">No expenses yet. Tap "+ Add expense" when you pay for something.</p>';
     if(!list.length)return h+'<p class="empty">Nothing matches.</p>';
     var out='',last='';list.forEach(function(e){var d=fdate(e.date);if(d!==last){out+='<div class="sp-day">'+esc(d)+'</div>';last=d}out+=spExpRow(e)});
     return h+'<div class="sp-list">'+out+'</div>'}
@@ -1625,6 +1659,7 @@ section[data-tab]{padding-block:40px}
   $('#spView').addEventListener('input',function(e){if(e.target.id==='spQ'){SP.q=e.target.value;spRender()}});
   $('#spView').addEventListener('change',function(e){if(e.target.id==='spSimp'){SP.simplify=e.target.checked;set('ak-simplify',SP.simplify?'1':'0');spRender()}});
   $('#spView').addEventListener('click',async function(e){
+    var pb=e.target.closest('[data-pool]');if(pb){if(pb.dataset.pool==='spend')spForm(null,true);else spPoolSheet({mode:pb.dataset.pool});return}
     var s=e.target.closest('[data-settle]');if(s){var p=s.dataset.settle.split('|');spSettleSheet({from:p[0],to:p[1],c:+p[2]});return}
     var rs=e.target.closest('[data-restore]');if(rs){rs.disabled=true;try{var r=await acall('split_set_deleted',{p_id:+rs.dataset.restore,p_deleted:false});if(r&&r.error)throw {message:r.error};toast('Restored');spNotify(r.activity);await spLoad()}catch(err){toast(spErr(err));rs.disabled=false}return}
     var x=e.target.closest('[data-x]');if(x)spDetail(+x.dataset.x)});
@@ -1643,22 +1678,25 @@ section[data-tab]{padding-block:40px}
 
   async function spDetail(id){var e=SP.b.expenses.find(function(x){return x.id===id});if(!e)return;var cat=catOf(e.category);
     var lines;
-    if(e.kind==='payment'){lines='<div>'+spAv(e.payers[0].p)+' <span><b>'+esc(spName(e.payers[0].p))+'</b> paid <b>'+esc(spName(e.shares[0].p).replace(/^You$/,'you'))+'</b> '+usd(cents(e.amount))+'</span></div>'}
+    if(e.pool==='topup'){lines=e.payers.map(function(x){return '<div>'+spAv(x.p)+' <span>'+esc(spName(x.p))+' put in '+usd(cents(x.a))+'</span></div>'}).join('')}
+    else if(e.pool==='refund'){lines=e.shares.map(function(x){return '<div>'+spAv(x.p)+' <span>Pool paid back '+esc(spName(x.p).replace(/^You$/,'you'))+' '+usd(cents(x.a))+'</span></div>'}).join('')}
+    else if(e.pool==='spend'){lines='<div><span class="sp-ic" style="width:26px;height:26px;font-size:14px">🏦</span> <span>Paid from the pool</span></div>'+e.shares.map(function(x){return '<div>'+spAv(x.p)+' <span>'+esc(spName(x.p))+(x.p===SP.me.id?' share ':'\'s share ')+usd(cents(x.a))+'</span></div>'}).join('')}
+    else if(e.kind==='payment'){lines='<div>'+spAv(e.payers[0].p)+' <span><b>'+esc(spName(e.payers[0].p))+'</b> paid <b>'+esc(spName(e.shares[0].p).replace(/^You$/,'you'))+'</b> '+usd(cents(e.amount))+'</span></div>'}
     else{var ids=[];e.payers.concat(e.shares).forEach(function(x){if(ids.indexOf(x.p)<0)ids.push(x.p)});
       lines=ids.map(function(id){var p=0,s=0;e.payers.forEach(function(x){if(x.p===id)p+=cents(x.a)});e.shares.forEach(function(x){if(x.p===id)s+=cents(x.a)});
         var you=id===SP.me.id,t=esc(spName(id))+' ';
         t+=p&&s?(you?'paid ':'paid ')+usd(p)+' and '+(you?'owe ':'owes ')+usd(s):p?'paid '+usd(p):(you?'owe ':'owes ')+usd(s);
         return '<div>'+spAv(id)+' <span>'+t+'</span></div>'}).join('')}
     var meta='Added by '+esc(spName(e.created_by))+' · '+esc(fdate(e.date))+(e.updated_by?' · edited by '+esc(spName(e.updated_by)):'');
-    spOpen('<h3>'+(e.kind==='payment'?'💸 Payment':cat[1]+' '+esc(e.description))+'</h3><p class="sp-amt">'+usd(cents(e.amount))+'</p><p>'+meta+(e.kind==='expense'?' · '+esc(cat[2]):'')+'</p>'+
+    spOpen('<h3>'+(e.pool==='topup'?'⬇️ Money into the pool':e.pool==='refund'?'⬆️ Paid back from the pool':e.kind==='payment'?'💸 Payment':cat[1]+' '+esc(e.description))+'</h3><p class="sp-amt">'+usd(cents(e.amount))+'</p><p>'+meta+(e.kind==='expense'?' · '+esc(cat[2]):'')+'</p>'+
       (e.deleted?'<p class="status err">This was deleted.</p>':'')+
-      '<div class="sp-lines">'+lines+'</div>'+(e.notes?'<p style="color:var(--ice);white-space:pre-wrap">'+esc(e.notes)+'</p>':'')+(e.kind==='payment'&&e.description!=='Payment'?'<p style="color:var(--ice)">'+esc(e.description)+'</p>':'')+
+      '<div class="sp-lines">'+lines+'</div>'+(e.notes?'<p style="color:var(--ice);white-space:pre-wrap">'+esc(e.notes)+'</p>':'')+(e.kind==='payment'&&['Payment','Into the pool','Back from the pool'].indexOf(e.description)<0?'<p style="color:var(--ice)">'+esc(e.description)+'</p>':'')+
       (e.receipt?'<div id="spRc"><p>Loading receipt…</p></div>':'')+
       '<h3 class="ph" style="font-size:15px">Comments</h3><div class="sp-com" id="spCom"><p>Loading…</p></div>'+
       '<form class="row" id="spComF" autocomplete="off"><label class="field" for="spComT">Add a comment<input id="spComT" maxlength="500" required></label><button class="btn" type="submit">Post</button></form>'+
       '<div class="row">'+(e.deleted?'<button class="btn primary" type="button" id="spRestore">Restore</button>':'<button class="btn primary" type="button" id="spEdit">Edit</button><button class="btn" type="button" id="spDelete">Delete</button>')+'<button class="btn" type="button" id="spCloseB">Close</button></div>');
     $('#spCloseB').onclick=spClose;
-    if($('#spEdit'))$('#spEdit').onclick=function(){if(e.kind==='payment')spSettleSheet({id:e.id,from:e.payers[0].p,to:e.shares[0].p,c:cents(e.amount),date:e.date,note:e.description==='Payment'?'':e.description});else spForm(e)};
+    if($('#spEdit'))$('#spEdit').onclick=function(){if(e.pool==='topup'||e.pool==='refund'){spPoolSheet({mode:e.pool,e:e});return}if(e.kind==='payment')spSettleSheet({id:e.id,from:e.payers[0].p,to:e.shares[0].p,c:cents(e.amount),date:e.date,note:e.description==='Payment'?'':e.description});else spForm(e)};
     var arm=false;
     if($('#spDelete'))$('#spDelete').onclick=async function(){if(!arm){arm=true;this.textContent='Tap again to delete';return}this.disabled=true;
       try{var r=await acall('split_set_deleted',{p_id:e.id,p_deleted:true});if(r&&r.error)throw {message:r.error};toast('Deleted. You can restore it from Activity.');spNotify(r.activity);spClose();await spLoad()}catch(err){toast(spErr(err));this.disabled=false}};
@@ -1671,25 +1709,26 @@ section[data-tab]{padding-block:40px}
     if(e.receipt){try{var u=await sb.storage.from('receipts').createSignedUrl(e.receipt,3600);var rc=$('#spRc');if(rc&&u.data)rc.innerHTML='<a href="'+esc(u.data.signedUrl)+'" target="_blank" rel="noopener"><img class="sp-receipt" alt="Receipt" src="'+esc(u.data.signedUrl)+'"></a>'}catch(err){}}}
 
   // Add / edit expense
-  function spForm(e){var ppl=spPeople(),me=SP.me.id,inp=(e&&e.input)||{};
+  function spForm(e,fromPool){var ppl=spPeople(),me=SP.me.id,inp=(e&&e.input)||{};
     var F={id:e?e.id:null,payMode:e&&e.payers.length>1?'multi':'single',payer:e?(e.payers[0]&&e.payers[0].p):me,pay:{},method:e?e.method:'equal',incl:{},vals:{}};
     if(e)e.payers.forEach(function(x){F.pay[x.p]=(+x.a).toFixed(2)});
     ppl.forEach(function(p){F.incl[p.id]=e?(inp.incl?!!inp.incl[p.id]:e.shares.some(function(x){return x.p===p.id&&+x.a>0})):true});
     if(e&&inp.vals)F.vals=inp.vals;else if(e)e.shares.forEach(function(x){F.vals[x.p]=(+x.a).toFixed(2)});
     if(F.method==='payment')F.method='equal';
-    spOpen('<h3>'+(e?'Edit expense':'Add an expense')+'</h3>'+
+    if((e&&e.pool==='spend')||(!e&&fromPool))F.payMode='pool';
+    spOpen('<h3>'+(e?'Edit expense':F.payMode==='pool'?'Spend from the pool':'Add an expense')+'</h3>'+
       '<label class="field" for="fDesc">Description<input id="fDesc" maxlength="120" required placeholder="Groceries at Fred Meyer" value="'+esc(e?e.description:'')+'"></label>'+
       '<div class="row"><label class="field" for="fAmt">Amount ($)<input id="fAmt" type="number" inputmode="decimal" step="0.01" min="0.01" required value="'+(e?(+e.amount).toFixed(2):'')+'"></label>'+
       '<label class="field" for="fDate">Date<input id="fDate" type="date" value="'+(e?e.date:today())+'"></label></div>'+
       '<label class="field" for="fCat">Category<select id="fCat">'+CATS.map(function(c){return '<option value="'+c[0]+'"'+((e?e.category:'general')===c[0]?' selected':'')+'>'+c[1]+' '+esc(c[2])+'</option>'}).join('')+'</select></label>'+
-      '<label class="field" for="fPayer">Paid by<select id="fPayer">'+ppl.map(function(p){return '<option value="'+p.id+'">'+esc(p.id===me?p.name+' (you)':p.name)+'</option>'}).join('')+'<option value="multi">Multiple people</option></select></label>'+
+      '<label class="field" for="fPayer">Paid by<select id="fPayer">'+ppl.map(function(p){return '<option value="'+p.id+'">'+esc(p.id===me?p.name+' (you)':p.name)+'</option>'}).join('')+'<option value="multi">Multiple people</option><option value="pool">🏦 The pool</option></select></label>'+
       '<div id="fPayMulti" class="sp-pp" hidden></div>'+
       '<div class="field">Split<div class="seg" id="fMethod" style="margin:4px 0 0">'+[['equal','Equally'],['exact','Exact $'],['percent','Percent'],['shares','Shares']].map(function(m){return '<button type="button" data-m="'+m[0]+'">'+m[1]+'</button>'}).join('')+'</div></div>'+
       '<div id="fSplit" class="sp-pp"></div><div class="sp-left" id="fLeft"></div>'+
       '<label class="field" for="fNotes">Notes (optional)<textarea id="fNotes" maxlength="1000">'+esc(e&&e.notes||'')+'</textarea></label>'+
       '<label class="field" for="fRc">Receipt photo (optional)'+(e&&e.receipt?' · one is attached':'')+'<input id="fRc" type="file" accept="image/*"></label>'+
       '<div class="status" id="fStat"></div><div class="row"><button class="btn primary" type="button" id="fSave">Save</button><button class="btn" type="button" id="fCancel">Cancel</button></div>');
-    var payerSel=$('#fPayer');payerSel.value=F.payMode==='multi'?'multi':F.payer;
+    var payerSel=$('#fPayer');payerSel.value=F.payMode==='single'?F.payer:F.payMode;
     function amt(){return cents($('#fAmt').value)}
     function drawPay(){var box=$('#fPayMulti');box.hidden=F.payMode!=='multi';if(F.payMode!=='multi')return;
       box.innerHTML=ppl.map(function(p){return '<label><span>'+avatar(p.name,p.name)+'</span><span>'+esc(p.name)+'</span><input type="number" inputmode="decimal" step="0.01" min="0" data-pay="'+p.id+'" value="'+esc(F.pay[p.id]||'')+'" placeholder="0.00"></label>'}).join('')}
@@ -1713,7 +1752,7 @@ section[data-tab]{padding-block:40px}
     function recalc(){var b=build();
       if(F.method==='equal')ppl.forEach(function(p){var s=$('[data-eq="'+p.id+'"]');if(s)s.textContent=F.incl[p.id]&&b.sh[p.id]!=null?usd(b.sh[p.id]):''});
       var l=$('#fLeft');l.textContent=b.msg;l.classList.toggle('bad',!b.ok&&amt()>0)}
-    payerSel.onchange=function(){if(this.value==='multi')F.payMode='multi';else{F.payMode='single';F.payer=this.value}drawPay()};
+    payerSel.onchange=function(){if(this.value==='multi'||this.value==='pool')F.payMode=this.value;else{F.payMode='single';F.payer=this.value}drawPay()};
     $('#fMethod').onclick=function(ev){var b=ev.target.closest('button');if(!b)return;if(F.method!==b.dataset.m){F.method=b.dataset.m;if(F.valsFor!==F.method){F.vals={};F.valsFor=F.method}}drawSplit()};
     spCard.oninput=function(ev){var t=ev.target;if(t.dataset.v){F.vals[t.dataset.v]=t.value}if(t.dataset.pay){F.pay[t.dataset.pay]=t.value}recalc()};
     spCard.onchange=function(ev){var t=ev.target;if(t.dataset.inc){F.incl[t.dataset.inc]=t.checked;recalc()}};
@@ -1722,10 +1761,11 @@ section[data-tab]{padding-block:40px}
       if(!d){stat('fStat','Add a description.',true);return}if(!(A>0)){stat('fStat','Enter an amount.',true);return}
       var b=build();if(!b.ok){stat('fStat',b.msg||'Check the split.',true);return}
       var payers=[];if(F.payMode==='multi'){var ps=0;ppl.forEach(function(p){var v=cents(F.pay[p.id]);if(v>0){payers.push({p:p.id,a:v/100});ps+=v}});if(ps!==A){stat('fStat','Paid amounts add up to '+usd(ps)+', not '+usd(A)+'.',true);return}}
+      else if(F.payMode==='pool')payers=[];
       else payers=[{p:F.payer,a:A/100}];
       var shares=Object.keys(b.sh).filter(function(k){return b.sh[k]>0}).map(function(k){return {p:k,a:b.sh[k]/100}});
       var input={method:F.method};if(F.method==='equal')input.incl=F.incl;else input.vals=F.vals;
-      var data={kind:'expense',description:d,amount:A/100,date:$('#fDate').value||today(),category:$('#fCat').value,notes:$('#fNotes').value.trim(),method:F.method,input:input,payers:payers,shares:shares};
+      var data={kind:'expense',pool:F.payMode==='pool'?'spend':null,description:d,amount:A/100,date:$('#fDate').value||today(),category:$('#fCat').value,notes:$('#fNotes').value.trim(),method:F.method,input:input,payers:payers,shares:shares};
       btn.disabled=true;stat('fStat','Saving…');
       try{var file=$('#fRc').files&&$('#fRc').files[0];if(file){stat('fStat','Uploading receipt…');data.receipt=await spUpload(file)}
         var r=await acall('split_save',{p_id:F.id,p_data:data});if(r&&r.error)throw {message:r.error};
@@ -1739,6 +1779,30 @@ section[data-tab]{padding-block:40px}
     var blob=await new Promise(function(res){cv.toBlob(res,'image/jpeg',0.82)});
     var path=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2))+'.jpg';
     var r=await sb.storage.from('receipts').upload(path,blob,{contentType:'image/jpeg'});if(r.error)throw {message:'Receipt upload failed.'};return path}
+
+  // Pool: add money / pay back leftover
+  function spPoolSheet(o){var ppl=spPeople(),me=SP.me.id,top=o.mode==='topup',e=o.e,c=spCalc(),P=c.pool,vals={};
+    if(e)(top?e.payers:e.shares).forEach(function(x){vals[x.p]=(+x.a).toFixed(2)});
+    else if(!top)ppl.forEach(function(p){var v=spPoolStand(P,p.id);if(v>0)vals[p.id]=(v/100).toFixed(2)});
+    spOpen('<h3>'+(top?(e?'Edit money in':'Add money to the pool'):(e?'Edit pay back':'Pay back from the pool'))+'</h3>'+
+      '<p>'+(top?'Who chipped in, and how much?':'Who got money back from the pool? Filled in with what each person has left.')+'</p>'+
+      (top?'<div class="row"><label class="field" for="pEach">Same amount for everyone ($)<input id="pEach" type="number" inputmode="decimal" step="0.01" min="0" placeholder="100"></label><button class="btn" type="button" id="pFill">Fill all</button></div>':'')+
+      '<div class="sp-pp">'+ppl.map(function(p){return '<label><span>'+avatar(p.name,p.name)+'</span><span>'+esc(p.id===me?p.name+' (you)':p.name)+'</span><input type="number" inputmode="decimal" step="0.01" min="0" data-pv="'+p.id+'" value="'+esc(vals[p.id]||'')+'" placeholder="0.00"></label>'}).join('')+'</div>'+
+      '<div class="sp-left" id="pTot"></div>'+
+      '<div class="row"><label class="field" for="pDate">Date<input id="pDate" type="date" value="'+(e?e.date:today())+'"></label><label class="field" for="pNote">Note (optional)<input id="pNote" maxlength="120" placeholder="Zelle to Ganesh, cash…" value="'+esc(e&&['Into the pool','Back from the pool'].indexOf(e.description)<0?e.description:'')+'"></label></div>'+
+      (top?'<p class="fine" style="margin:0">Hand the money to whoever holds the pool. This just keeps track.</p>':'')+
+      '<div class="status" id="pStat"></div><div class="row"><button class="btn primary" type="button" id="pSave">Save</button><button class="btn" type="button" id="pCancel">Cancel</button></div>');
+    function total(){var t=0;$$('[data-pv]').forEach(function(i){t+=Math.max(0,cents(i.value))});return t}
+    function upd(){$('#pTot').textContent='Total: '+usd(total())}
+    spCard.oninput=upd;upd();
+    if($('#pFill'))$('#pFill').onclick=function(){var v=$('#pEach').value;$$('[data-pv]').forEach(function(i){i.value=v});upd()};
+    $('#pCancel').onclick=spClose;
+    $('#pSave').onclick=async function(){var btn=this,list=[];$$('[data-pv]').forEach(function(i){var v=cents(i.value);if(v>0)list.push({p:i.dataset.pv,a:v/100})});
+      var A=total();if(!A){stat('pStat','Enter at least one amount.',true);return}
+      btn.disabled=true;
+      try{var r=await acall('split_save',{p_id:e?e.id:null,p_data:{pool:o.mode,description:$('#pNote').value.trim(),amount:A/100,date:$('#pDate').value||today(),category:'general',method:'payment',payers:top?list:[],shares:top?[]:list}});
+        if(r&&r.error)throw {message:r.error};toast(top?'Added to the pool':'Pay back recorded');spNotify(r.activity);spClose();SP.view='pool';await spLoad()}
+      catch(err){stat('pStat',spErr(err),true);btn.disabled=false}}}
 
   // Settle up = record a payment
   function spSettleSheet(o){var ppl=spPeople(),me=SP.me.id,c=spCalc(),debts=spDebts(c);
@@ -1764,10 +1828,13 @@ section[data-tab]{padding-block:40px}
   // CSV export (same layout as Splitwise: one column per person, + means they get money back)
   $('#spCsv').addEventListener('click',function(){if(!SP.b)return;var ppl=spPeople();
     function q(s){s=String(s==null?'':s);return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
-    var rows=[['Date','Description','Category','Cost','Currency'].concat(ppl.map(function(p){return p.name}))],tot={};
-    SP.b.expenses.slice().reverse().forEach(function(e){if(e.deleted)return;var r=[e.date,e.kind==='payment'?spRaw(e.payers[0].p)+' paid '+spRaw(e.shares[0].p):e.description,e.kind==='payment'?'Payment':catOf(e.category)[2],(+e.amount).toFixed(2),'USD'];
-      ppl.forEach(function(p){var v=0;e.payers.forEach(function(x){if(x.p===p.id)v+=cents(x.a)});e.shares.forEach(function(x){if(x.p===p.id)v-=cents(x.a)});tot[p.id]=(tot[p.id]||0)+v;r.push((v/100).toFixed(2))});rows.push(r)});
+    var rows=[['Date','Description','Category','Cost','Currency'].concat(ppl.map(function(p){return p.name}))],tot={},ptot={};
+    SP.b.expenses.slice().reverse().forEach(function(e){if(e.deleted)return;
+      var desc=e.pool==='topup'?'Money into the pool':e.pool==='refund'?'Paid back from the pool':e.pool==='spend'?e.description+' (paid by pool)':e.kind==='payment'?spRaw(e.payers[0].p)+' paid '+spRaw(e.shares[0].p):e.description;
+      var r=[e.date,desc,e.pool?'Pool':e.kind==='payment'?'Payment':catOf(e.category)[2],(+e.amount).toFixed(2),'USD'],T=e.pool?ptot:tot;
+      ppl.forEach(function(p){var v=0;e.payers.forEach(function(x){if(x.p===p.id)v+=cents(x.a)});e.shares.forEach(function(x){if(x.p===p.id)v-=cents(x.a)});T[p.id]=(T[p.id]||0)+v;r.push((v/100).toFixed(2))});rows.push(r)});
     rows.push(['','Total balance','','','USD'].concat(ppl.map(function(p){return ((tot[p.id]||0)/100).toFixed(2)})));
+    rows.push(['','Left in pool (per person)','','','USD'].concat(ppl.map(function(p){return ((ptot[p.id]||0)/100).toFixed(2)})));
     var blob=new Blob([rows.map(function(r){return r.map(q).join(',')}).join('\n')],{type:'text/csv'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download='alaska-trip-split.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)});
   sb.auth.onAuthStateChange(function(ev){if(ev==='SIGNED_OUT'){SP.me=null;SP.b=null;if(current()==='split')spSign('spEmailF')}});
