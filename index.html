@@ -626,6 +626,32 @@ section[data-tab]{padding-block:40px}
 .chip.nopin i{color:var(--amber)}
 @media (prefers-reduced-motion:reduce){.giftbox .lid,.gift-name{animation:none}}
 
+/* ---------- guess game ---------- */
+.gg-new{gap:14px}
+.gg-chips{display:flex;gap:6px;flex-wrap:wrap}
+.gg-chips button{font:600 13px var(--body);color:var(--frost);background:var(--sky);border:1px solid var(--sky-3);border-radius:999px;padding:6px 12px;cursor:pointer}
+.gg-chips button[aria-pressed="true"]{background:var(--sky-3);color:var(--ice);border-color:var(--aurora)}
+.gg-time{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.gg-list{display:grid;gap:14px;margin-top:18px}
+.gg-card{gap:12px}
+.gg-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.gg-team{font-family:var(--mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--frost)}
+.gg-hint{font-size:16px;color:var(--ice);margin:4px 0 0}
+.gg-shape{font-family:var(--mono);font-size:20px;letter-spacing:.18em;color:var(--ice);overflow-wrap:anywhere}
+.gg-clock{font-family:var(--display);font-weight:800;font-size:clamp(34px,9vw,52px);font-variant-numeric:tabular-nums;line-height:1;color:var(--aurora);text-shadow:0 0 24px rgba(93,242,176,.35)}
+.gg-clock.soon{color:var(--rose);text-shadow:0 0 24px rgba(255,143,163,.4);animation:ggPulse 1s ease-in-out infinite}
+@keyframes ggPulse{50%{opacity:.6}}
+.gg-word{font-family:var(--display);font-weight:800;font-size:clamp(28px,8vw,44px);line-height:1.1;color:var(--ice);overflow-wrap:anywhere;animation:ggPop .6s cubic-bezier(.2,1.4,.4,1)}
+@keyframes ggPop{from{transform:scale(.6);opacity:0}}
+.gg-guess{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.gg-res{display:grid;gap:6px}
+.gg-res div{display:flex;justify-content:space-between;gap:10px;font-size:15px;padding:8px 12px;background:var(--sky);border:1px solid var(--sky-3);border-radius:10px}
+.gg-res .ok{border-color:rgba(93,242,176,.5)}
+.gg-res .ok b{color:var(--aurora)}
+.gg-teams{font-size:13px;color:var(--frost)}
+.gg-key{padding:6px 12px;font-size:13px;white-space:nowrap;flex:none}
+@media (max-width:560px){.gg-guess{grid-template-columns:1fr 1fr}.gg-guess .btn{grid-column:1/-1}}
+@media (prefers-reduced-motion:reduce){.gg-clock.soon,.gg-word{animation:none}}
 /* ---------- split ---------- */
 body.sp-locked #spAdd,body.sp-locked #spSettle,body.sp-locked [data-pool],body.sp-locked [data-settle],body.sp-locked [data-restore],body.sp-locked #spEdit,body.sp-locked #spDelete,body.sp-locked #spRestore,body.sp-locked #spComF{display:none!important}
 body.sp-locked .sp-sum .row{display:none}
@@ -866,6 +892,29 @@ body.sp-locked .sp-sum .row{display:none}
         <div class="links" id="links"></div>
       </div>
     </div>
+  </div>
+</section>
+
+<section data-tab="guess">
+  <div class="wrap s-wrap">
+    <h2 class="h">Guess</h2>
+    <p class="sub">Hide a word, set a timer. Everyone else guesses before it reveals.</p>
+    <form class="card gg-new" id="ggNew" autocomplete="off">
+      <h3 class="ph">Hide a word</h3>
+      <div class="row"><label class="field" for="ggTeam">Your team<input id="ggTeam" maxlength="40" required placeholder="Team Moose"></label>
+      <label class="field" for="ggWord">Secret word<input id="ggWord" maxlength="80" required placeholder="Shhh…" autocomplete="off"></label></div>
+      <label class="field" for="ggHint">Hint (optional)<input id="ggHint" maxlength="200" placeholder="It glows green at night"></label>
+      <div class="field">Reveal in<div class="gg-chips" id="ggQuick">
+        <button type="button" data-s="30">30 sec</button><button type="button" data-s="60">1 min</button><button type="button" data-s="120" aria-pressed="true">2 min</button><button type="button" data-s="300">5 min</button><button type="button" data-s="600">10 min</button><button type="button" data-s="3600">1 hour</button></div></div>
+      <div class="gg-time"><label class="field" for="ggNum">Or set your own<input id="ggNum" type="number" inputmode="numeric" min="1" max="10080" value="2"></label>
+        <label class="field" for="ggUnit">&nbsp;<select id="ggUnit"><option value="1">seconds</option><option value="60" selected>minutes</option><option value="3600">hours</option></select></label></div>
+      <div class="row"><label class="field" for="ggPin">Team PIN (4–8 digits)<input id="ggPin" type="password" inputmode="numeric" maxlength="8" required autocomplete="off"></label>
+        <label class="sp-toggle" style="align-self:end;padding-bottom:10px"><input type="checkbox" id="ggLen"> Show letter count</label></div>
+      <p class="fine" style="margin:0">Your PIN lets your team peek, reveal early, add time or delete the round.</p>
+      <div class="status" id="ggStatus"></div>
+      <div class="row"><button class="btn primary" type="submit">🤫 Hide it</button></div>
+    </form>
+    <div class="gg-list" id="ggList"><p class="empty">Loading…</p></div>
   </div>
 </section>
 
@@ -1160,7 +1209,7 @@ body.sp-locked .sp-sum .row{display:none}
   function applyContent(remote){C=clone(DEF);Object.keys(remote||{}).forEach(function(k){if(k in DEF)C[k]=remote[k]})}
 
   /* ================= TABS ================= */
-  var TABS=[['home','Home'],['plan','Plan'],['stay','Stay'],['fun','Fun'],['cost','Cost'],['split','Split'],['vote','Vote'],['ideas','Ideas'],['santa','Santa']];
+  var TABS=[['home','Home'],['plan','Plan'],['stay','Stay'],['fun','Fun'],['cost','Cost'],['split','Split'],['vote','Vote'],['ideas','Ideas'],['santa','Santa'],['guess','Guess']];
   var ids=TABS.map(function(t){return t[0]}),ALL=ids.concat(['admin','splitadmin']),tabs=$('#tabs');
   var PAGEKEY_OK={home:1,plan:1,stay:1,fun:1,cost:1,vote:1,ideas:1};
   TABS.forEach(function(t){var a=document.createElement('a');a.className='tab';a.href='#'+t[0];a.textContent=t[1];a.dataset.go=t[0];tabs.appendChild(a)});
@@ -1184,6 +1233,7 @@ body.sp-locked .sp-sum .row{display:none}
     if(cur==='admin'&&typeof adminOpen==='function')adminOpen();
     if(cur==='santa'&&typeof santaLoad==='function')santaLoad();
     if(cur==='split'&&SP)spInit();
+    if(cur==='guess'&&GG)ggLoad();
     if(cur==='splitadmin'&&SP)saOpen();
   }
   window.addEventListener('hashchange',function(){show(true)});
@@ -1867,6 +1917,78 @@ body.sp-locked .sp-sum .row{display:none}
     rows.push(['','Left in pool (per person)','','','USD'].concat(ppl.map(function(p){return ((ptot[p.id]||0)/100).toFixed(2)})));
     var blob=new Blob([rows.map(function(r){return r.map(q).join(',')}).join('\n')],{type:'text/csv'}),a=document.createElement('a');
     a.href=URL.createObjectURL(blob);a.download='alaska-trip-split.csv';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)});
+
+  /* ================= GUESS GAME ================= */
+  var GG={rounds:[],skew:0,tick:null,secs:120,typing:{}};
+  function ggErr(m){return {bad_team:'Add your team name.',bad_word:'Add a secret word.',bad_pin:'PIN must be 4–8 digits.',bad_time:'Pick a time between 5 seconds and 7 days.',
+    slow_down:'Too many rounds at once. Try again in a minute.',too_late:'Too late, it already revealed!',own_round:'That\'s your own word. No peeking by guessing! 😄',
+    bad_guess:'Type a guess.',wrong:'Wrong PIN.',locked:'Too many wrong PINs. This round\'s controls are locked.',not_found:'That round is gone.'}[m]||m}
+  function ggClock(ms){var t=Math.max(0,Math.ceil(ms/1000)),d=Math.floor(t/86400),h=Math.floor(t%86400/3600),m=Math.floor(t%3600/60),x=t%60,p=function(n){return String(n).padStart(2,'0')};
+    return d?d+'d '+p(h)+':'+p(m):h?h+':'+p(m)+':'+p(x):p(m)+':'+p(x)}
+  async function ggLoad(){try{var d=await acall('guess_board',{});GG.skew=new Date(d.now)-Date.now();GG.rounds=d.rounds||[];ggRender()}catch(e){if(!GG.rounds.length)$('#ggList').innerHTML='<p class="empty">'+esc(friendly(e))+'</p>'}}
+  function ggNow(){return Date.now()+GG.skew}
+  function ggRender(){var team=get('ak-gg-team')||'';
+    // keep what people are typing while the list refreshes
+    $$('[data-gg-g]').forEach(function(i){GG.typing[i.dataset.ggG]=i.value});
+    if(!GG.rounds.length){$('#ggList').innerHTML='<p class="empty">No rounds yet. Hide the first word! 🫎</p>';return}
+    $('#ggList').innerHTML=GG.rounds.map(function(r){var left=new Date(r.reveal_at)-ggNow(),rev=r.revealed||left<=0,mine=team&&team.toLowerCase()===r.team.toLowerCase();
+      var h='<article class="card gg-card" data-gg="'+r.id+'"><div class="gg-top"><div><span class="gg-team">'+esc(r.team)+'\'s word</span>'+(r.hint?'<p class="gg-hint">💡 '+esc(r.hint)+'</p>':'')+'</div>'+
+        '<button class="btn gg-key" type="button" data-gg-key="'+r.id+'">🔑 Team</button></div>';
+      if(!rev){
+        h+=(r.shape?'<div><div class="gg-shape">'+esc(r.shape)+'</div><span class="gg-teams">'+r.len+' letters</span></div>':'')+
+          '<div><span class="gg-team">Reveals in</span><div class="gg-clock'+(left<10000?' soon':'')+'" data-gg-at="'+esc(r.reveal_at)+'">'+ggClock(left)+'</div></div>'+
+          (mine?'<p class="fine" style="margin:0">This is your team\'s word. Sit back and watch them squirm. 😏</p>':
+          '<form class="gg-guess" data-gg-form="'+r.id+'" autocomplete="off"><label class="field">Your team<input data-gg-t maxlength="40" required value="'+esc(team)+'"></label>'+
+          '<label class="field">Your guess<input data-gg-g="'+r.id+'" maxlength="80" required value="'+esc(GG.typing[r.id]||'')+'"></label><button class="btn primary" type="submit">Lock in</button></form>')+
+          '<div class="gg-teams">'+(r.count?'🔒 '+r.count+' guess'+(r.count>1?'es':'')+' in: '+r.teams.map(esc).join(', ')+'.':'No guesses yet.')+' You can change yours until it reveals.</div>';
+      }else{
+        if(r.word==null){h+='<div class="gg-word">🥁 …</div>';}
+        else{var g=r.guesses||[],ok=g.filter(function(x){return x.correct});
+          h+='<div><span class="gg-team">The word was</span><div class="gg-word">'+esc(r.word)+'</div></div>'+
+            (g.length?'<p style="margin:0;color:var(--ice)">'+(ok.length?'🎉 '+ok.length+' of '+g.length+' got it!':'😅 Nobody got it. '+esc(r.team)+' wins this one.')+'</p><div class="gg-res">'+g.map(function(x){return '<div class="'+(x.correct?'ok':'')+'"><span>'+esc(x.team)+'</span><b>'+(x.correct?'✓ ':'✗ ')+esc(x.guess)+'</b></div>'}).join('')+'</div>':'<p class="fine" style="margin:0">No one guessed.</p>')}
+      }
+      return h+'</article>'}).join('')}
+  function ggTick(){var due=false;$$('[data-gg-at]').forEach(function(el){var left=new Date(el.dataset.ggAt)-ggNow();el.textContent=ggClock(left);el.classList.toggle('soon',left<10000);if(left<=0)due=true});
+    if(due&&!GG.fetching){GG.fetching=true;setTimeout(function(){ggLoad().then(function(){GG.fetching=false})},600)}}
+  setInterval(function(){if(current()==='guess'&&!document.hidden)ggTick()},1000);
+  setInterval(function(){if(current()==='guess'&&!document.hidden&&!document.querySelector('#ggList input:focus'))ggLoad()},8000);
+  $('#ggTeam').value=get('ak-gg-team')||'';
+  $('#ggQuick').addEventListener('click',function(e){var b=e.target.closest('[data-s]');if(!b)return;$$('#ggQuick button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});
+    var v=+b.dataset.s;if(v%3600===0){$('#ggNum').value=v/3600;$('#ggUnit').value='3600'}else if(v%60===0){$('#ggNum').value=v/60;$('#ggUnit').value='60'}else{$('#ggNum').value=v;$('#ggUnit').value='1'}});
+  ['ggNum','ggUnit'].forEach(function(id){$('#'+id).addEventListener('input',function(){$$('#ggQuick button').forEach(function(x){x.setAttribute('aria-pressed',String(+x.dataset.s===Math.round(+$('#ggNum').value*+$('#ggUnit').value)))})})});
+  $('#ggNew').addEventListener('submit',async function(e){e.preventDefault();var t=$('#ggTeam').value.trim(),secs=Math.round(+$('#ggNum').value*+$('#ggUnit').value);
+    stat('ggStatus','Hiding…');
+    try{var r=await acall('guess_create',{p_team:t,p_word:$('#ggWord').value,p_hint:$('#ggHint').value,p_seconds:secs,p_pin:$('#ggPin').value,p_show_len:$('#ggLen').checked});
+      if(r&&r.error)throw {message:r.error};set('ak-gg-team',t);$('#ggWord').value='';$('#ggHint').value='';$('#ggPin').value='';stat('ggStatus','');toast('Word hidden. Let the guessing begin! 🤫');await ggLoad()}
+    catch(err){stat('ggStatus',ggErr(err.message)||friendly(err),true)}});
+  $('#ggList').addEventListener('submit',async function(e){var f=e.target.closest('[data-gg-form]');if(!f)return;e.preventDefault();var id=+f.dataset.ggForm,t=f.querySelector('[data-gg-t]').value.trim(),g=f.querySelector('[data-gg-g]');
+    var btn=f.querySelector('button');btn.disabled=true;
+    try{var r=await acall('guess_add',{p_round:id,p_team:t,p_guess:g.value});if(r&&r.error)throw {message:r.error};set('ak-gg-team',t);$('#ggTeam').value=$('#ggTeam').value||t;delete GG.typing[id];g.value='';toast('Locked in 🔒');await ggLoad()}
+    catch(err){toast(ggErr(err.message)||friendly(err));btn.disabled=false}});
+  // team controls (PIN)
+  var ggSheet=document.createElement('div');ggSheet.className='sheet';ggSheet.hidden=true;ggSheet.setAttribute('role','dialog');ggSheet.setAttribute('aria-modal','true');
+  ggSheet.innerHTML='<div class="sheet-card sp-sheet" id="ggCard"></div>';document.body.appendChild(ggSheet);
+  ggSheet.addEventListener('click',function(e){if(e.target===ggSheet)ggSheet.hidden=true});
+  $('#ggList').addEventListener('click',function(e){var b=e.target.closest('[data-gg-key]');if(!b)return;var r=GG.rounds.find(function(x){return x.id===+b.dataset.ggKey});if(r)ggKeySheet(r)});
+  function ggKeySheet(r){var pin='',card=$('#ggCard');
+    card.innerHTML='<h3>🔑 '+esc(r.team)+'\'s controls</h3><form id="ggPinF" autocomplete="off"><label class="field" for="ggPinIn">Team PIN<input id="ggPinIn" type="password" inputmode="numeric" maxlength="8" required></label><div class="row"><button class="btn primary" type="submit">Open</button><button class="btn" type="button" id="ggX">Close</button></div></form><div class="status" id="ggKStat"></div><div id="ggCtl" hidden></div>';
+    ggSheet.hidden=false;setTimeout(function(){$('#ggPinIn').focus()},50);
+    $('#ggX').onclick=function(){ggSheet.hidden=true};
+    async function act(a,secs){var res=await acall('guess_manage',{p_round:r.id,p_pin:pin,p_action:a,p_seconds:secs||null});if(res&&res.error)throw {message:res.error};return res}
+    function showCtl(res){$('#ggPinF').hidden=true;var c=$('#ggCtl');c.hidden=false;
+      c.innerHTML='<p style="margin:0">Secret word</p><div class="gg-word" style="font-size:30px">'+esc(res.word)+'</div>'+
+        (res.guesses.length?'<div class="gg-res">'+res.guesses.map(function(x){return '<div class="'+(x.correct?'ok':'')+'"><span>'+esc(x.team)+'</span><b>'+(x.correct?'✓ ':'✗ ')+esc(x.guess)+'</b></div>'}).join('')+'</div>':'<p class="fine" style="margin:0">No guesses yet.</p>')+
+        '<div class="row"><button class="btn primary" type="button" data-a="reveal">Reveal now</button><button class="btn" type="button" data-a="extend" data-s="60">+1 min</button><button class="btn" type="button" data-a="extend" data-s="300">+5 min</button></div>'+
+        '<div class="row"><button class="btn" type="button" data-a="delete">Delete round</button><button class="btn" type="button" id="ggX2">Close</button></div>';
+      $('#ggX2').onclick=function(){ggSheet.hidden=true};
+      var armed=null;
+      c.onclick=async function(e){var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a;
+        if(a==='delete'&&armed!==b){armed=b;b.textContent='Tap again to delete';return}
+        b.disabled=true;try{await act(a,+b.dataset.s||null);toast(a==='reveal'?'Revealed! 🥁':a==='delete'?'Round deleted':'Time added ⏱️');ggSheet.hidden=true;await ggLoad()}catch(err){stat('ggKStat',ggErr(err.message)||friendly(err),true);b.disabled=false}}}
+    $('#ggPinF').onsubmit=async function(e){e.preventDefault();pin=$('#ggPinIn').value;stat('ggKStat','Checking…');
+      try{var res=await act('peek');stat('ggKStat','');showCtl(res)}catch(err){stat('ggKStat',ggErr(err.message)||friendly(err),true)}}}
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ggSheet.hidden)ggSheet.hidden=true});
+  if(current()==='guess')ggLoad();
 
   /* ================= SPLIT ADMIN ================= */
   var SA={pass:sget('ak-split-admin'),b:null};
