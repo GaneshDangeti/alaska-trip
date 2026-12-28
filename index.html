@@ -1940,7 +1940,8 @@ body.sp-locked .sp-sum .row{display:none}
         '<div class="gg-teams">'+(live.guessed?'🔒 '+esc(live.guesser)+' locked in a guess. They can change it until it reveals.':'Only '+esc(live.guesser)+' guesses this round. One guess, changeable until the reveal.')+'</div></article>';
     }else{
       if(last&&last.word!=null)h+='<article class="card gg-card"><span class="gg-team">Round '+last.no+' · '+esc(last.team)+'\'s word was</span><div class="gg-word">'+esc(last.word)+'</div>'+ggRes(last)+
-        '<p style="margin:0;color:var(--ice)">'+(last.correct?'🎉 Point to '+esc(last.guesser)+'!':'😏 '+esc(last.team)+' stumped them. Point to '+esc(last.team)+'!')+'</p></article>';
+        '<p style="margin:0;color:var(--ice)">'+(last.correct?'🎉 Point to '+esc(last.guesser)+'!':'😏 '+esc(last.team)+' stumped them. Point to '+esc(last.team)+'!')+(last.judged?' <span class="gg-teams">('+esc(last.team)+' decided)</span>':'')+'</p>'+
+        (last.guess?'<div class="row" style="align-items:center"><button class="btn" type="button" data-gg-judge="'+last.id+'">⚖️ '+(last.correct?'Change the call':'Close enough? Give '+esc(last.guesser)+' the point')+'</button></div>':'')+'</article>';
       else if(last)h+='<article class="card gg-card"><div class="gg-word">🥁 …</div></article>';
       var open=GG.formOpen||!rs.length,pinKey='ak-gg-pin-'+g.next_hider.toLowerCase();
       if(!open)h+='<button class="btn primary gg-next" type="button" id="ggOpen">Next round → '+esc(g.next_hider)+' hides a word 🤫</button>';
@@ -1959,7 +1960,7 @@ body.sp-locked .sp-sum .row{display:none}
     }
     var past=rs.filter(function(r){return r.word!=null});
     if(past.length)h+='<div class="sp-h3"><span>Rounds</span></div><div class="sp-list">'+past.map(function(r){var pt=r.correct?r.guesser:r.team;
-      return '<div class="sp-bal"><span class="mono" style="font-size:12px;color:var(--frost)">R'+r.no+'</span><span><b>'+esc(r.word)+'</b><small style="display:block;color:var(--frost);font-size:12px">'+esc(r.team)+' hid · '+esc(r.guesser)+' '+(r.guess?'guessed "'+esc(r.guess)+'"':'didn\'t guess')+'</small></span><span class="mono '+(r.correct?'sp-pos':'')+'" style="font-size:13px">+1 '+esc(pt)+'</span></div>'}).join('')+'</div>';
+      return '<div class="sp-bal"><span class="mono" style="font-size:12px;color:var(--frost)">R'+r.no+'</span><span><b>'+esc(r.word)+'</b><small style="display:block;color:var(--frost);font-size:12px">'+esc(r.team)+' hid · '+esc(r.guesser)+' '+(r.guess?'guessed "'+esc(r.guess)+'"':'didn\'t guess')+'</small></span><span style="display:grid;gap:4px;justify-items:end"><span class="mono '+(r.correct?'sp-pos':'')+'" style="font-size:13px">+1 '+esc(pt)+(r.judged?' ⚖️':'')+'</span>'+(r.guess?'<button class="btn gg-key" type="button" data-gg-judge="'+r.id+'">Judge</button>':'')+'</span></div>'}).join('')+'</div>';
     h+='<div class="row" style="margin-top:18px"><button class="btn" type="button" id="ggNewGame">New game</button></div>';
     box.innerHTML=h}
   function ggTick(){var due=false;$$('[data-gg-at]').forEach(function(el){var left=new Date(el.dataset.ggAt)-ggNow();el.textContent=ggClock(left);el.classList.toggle('soon',left<10000);if(left<=0)due=true});
@@ -1971,6 +1972,7 @@ body.sp-locked .sp-sum .row{display:none}
     if(t.closest('#ggOpen')){GG.formOpen=true;ggRender();setTimeout(function(){var w=$('#ggWord');if(w)w.focus()},50);return}
     if(t.closest('#ggClose')){GG.formOpen=false;ggRender();return}
     var q=t.closest('#ggQuick [data-s]');if(q){GG.secs=+q.dataset.s;var v=GG.secs;$('#ggNum').value=v%3600===0?v/3600:v%60===0?v/60:v;$('#ggUnit').value=v%3600===0?'3600':v%60===0?'60':'1';$$('#ggQuick button').forEach(function(x){x.setAttribute('aria-pressed',String(x===q))});return}
+    var jd=t.closest('[data-gg-judge]');if(jd){var rr=GG.d.rounds.find(function(x){return x.id===+jd.dataset.ggJudge});if(rr)ggJudgeSheet(rr);return}
     var k=t.closest('[data-gg-key]');if(k){var r=GG.d.rounds.find(function(x){return x.id===+k.dataset.ggKey});if(r)ggKeySheet(r);return}
     var ng=t.closest('#ggNewGame');if(ng){if(ggArm!==ng){ggArm=ng;ng.textContent='Tap again to start over';return}GG.starting=true;ggArm=null;ggRender();return}
     if(t.closest('#ggBackGame')){GG.starting=false;ggRender();return}});
@@ -1990,7 +1992,7 @@ body.sp-locked .sp-sum .row{display:none}
   var ggSheet=document.createElement('div');ggSheet.className='sheet';ggSheet.hidden=true;ggSheet.setAttribute('role','dialog');ggSheet.setAttribute('aria-modal','true');
   ggSheet.innerHTML='<div class="sheet-card sp-sheet" id="ggCard"></div>';document.body.appendChild(ggSheet);
   ggSheet.addEventListener('click',function(e){if(e.target===ggSheet)ggSheet.hidden=true});
-  function ggKeySheet(r){var pin='',card=$('#ggCard');
+  function ggKeySheet(r){var pin='',card=$('#ggCard');card.onclick=null;
     card.innerHTML='<h3>🔑 '+esc(r.team)+'\'s controls</h3><form id="ggPinF" autocomplete="off"><label class="field" for="ggPinIn">'+esc(r.team)+'\'s PIN<input id="ggPinIn" type="password" inputmode="numeric" maxlength="8" required value="'+esc(get('ak-gg-pin-'+r.team.toLowerCase())||'')+'"></label><div class="row"><button class="btn primary" type="submit">Open</button><button class="btn" type="button" id="ggX">Close</button></div></form><div class="status" id="ggKStat"></div><div id="ggCtl" hidden></div>';
     ggSheet.hidden=false;setTimeout(function(){$('#ggPinIn').focus()},50);
     $('#ggX').onclick=function(){ggSheet.hidden=true};
@@ -2007,6 +2009,18 @@ body.sp-locked .sp-sum .row{display:none}
         b.disabled=true;try{await act(a,+b.dataset.s||null);toast(a==='reveal'?'Revealed! 🥁':a==='delete'?'Round deleted':'Time added ⏱️');ggSheet.hidden=true;await ggLoad()}catch(err){stat('ggKStat',ggErr(err.message)||friendly(err),true);b.disabled=false}}}
     $('#ggPinF').onsubmit=async function(e){e.preventDefault();pin=$('#ggPinIn').value;stat('ggKStat','Checking…');
       try{var res=await act('peek');stat('ggKStat','');showCtl(res)}catch(err){stat('ggKStat',ggErr(err.message)||friendly(err),true)}}}
+  function ggJudgeSheet(r){var card=$('#ggCard');
+    card.innerHTML='<h3>⚖️ '+esc(r.team)+' decides</h3><p style="margin:0">The word was <b style="color:var(--ice)">'+esc(r.word)+'</b>. '+esc(r.guesser)+' guessed <b style="color:var(--ice)">'+esc(r.guess||'')+'</b>.</p>'+
+      '<p class="fine" style="margin:0">Typos happen. Only '+esc(r.team)+' (with its PIN) can make the call.</p>'+
+      '<label class="field" for="ggJPin">'+esc(r.team)+'\'s PIN<input id="ggJPin" type="password" inputmode="numeric" maxlength="8" required value="'+esc(get('ak-gg-pin-'+r.team.toLowerCase())||'')+'"></label>'+
+      '<div class="row"><button class="btn primary" type="button" data-v="1">✓ Give '+esc(r.guesser)+' the point</button><button class="btn" type="button" data-v="0">✗ No point</button></div>'+
+      '<div class="status" id="ggJStat"></div><div class="row"><button class="btn" type="button" id="ggJX">Close</button></div>';
+    ggSheet.hidden=false;
+    $('#ggJX').onclick=function(){ggSheet.hidden=true};
+    card.onclick=async function(e){var b=e.target.closest('[data-v]');if(!b)return;var ok=b.dataset.v==='1',pin=$('#ggJPin').value;b.disabled=true;stat('ggJStat','Saving…');
+      try{var res=await acall('guess_judge',{p_round:r.id,p_pin:pin,p_correct:ok});if(res&&res.error)throw {message:res.error};set('ak-gg-pin-'+r.team.toLowerCase(),pin);
+        card.onclick=null;ggSheet.hidden=true;toast(ok?'Point to '+r.guesser+' 🎉':'No point. '+r.team+' keeps it 😏');await ggLoad()}
+      catch(err){stat('ggJStat',err.message==='not_yet'?'Wait for the reveal first.':ggErr(err.message)||friendly(err),true);b.disabled=false}}}
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!ggSheet.hidden)ggSheet.hidden=true});
   if(current()==='guess')ggLoad();
 
